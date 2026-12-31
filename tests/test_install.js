@@ -3,7 +3,7 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),fs=requir
 const site=path.join(__dirname,"../site"),read=name=>fs.readFileSync(path.join(site,name),"utf8");
 test("manifest gives a standalone app with local icon files and project-relative scope",()=>{
   const m=JSON.parse(read("manifest.webmanifest"));
-  assert.equal(m.display,"standalone");assert.equal(m.start_url,"./");assert.equal(m.scope,"./");assert.equal(m.id,"./");
+  assert.equal(m.name,"Untracked News");assert.equal(m.short_name,"Untracked News");assert.equal(m.display,"standalone");assert.equal(m.start_url,"./");assert.equal(m.scope,"./");assert.equal(m.id,"./");
   for(const n of [192,512]){
     const icon=m.icons.find(i=>i.sizes===n+"x"+n);
     assert.ok(icon);const png=fs.readFileSync(path.join(site,icon.src));
@@ -11,7 +11,7 @@ test("manifest gives a standalone app with local icon files and project-relative
   }
   assert.ok(m.icons.some(i=>i.purpose.includes("maskable")));
   assert.match(read("index.html"),/rel="apple-touch-icon"/);
-  const apple=fs.readFileSync(path.join(site,"icons/apple-touch-icon.png"));
+  const apple=fs.readFileSync(path.join(site,"icons/untracked-touch.png"));
   assert.equal(apple.readUInt32BE(16),180);assert.equal(apple.readUInt32BE(20),180);
 });
 function worker(){
@@ -43,7 +43,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=4","style.css?v=4","install.js?v=4"]){
+  for(const asset of ["app.js?v=5","style.css?v=5","install.js?v=5"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -64,5 +64,21 @@ test("install link displays manual instructions and only requests native install
   assert.equal(prevented,true);assert.equal(prompted,false);assert.equal(nodes.installPrompt.hidden,false);
   await nodes.installPrompt.handlers.click();
   assert.equal(prompted,true);assert.equal(nodes.installPrompt.hidden,true);
+  assert.match(nodes.installStatus.textContent,/Installation requested/);
+  listeners.appinstalled();
   assert.match(nodes.installStatus.textContent,/already installed/);
+});
+
+test("Settings shortcut immediately invokes the native prompt when available",async()=>{
+  const {listeners,nodes}=installUI("");
+  let prompted=false;
+  listeners.beforeinstallprompt({preventDefault(){},prompt(){prompted=true;},userChoice:Promise.resolve({outcome:"accepted"})});
+  await nodes.installApp.handlers.click();
+  assert.equal(prompted,true);assert.equal(nodes.installDialog.open,false);
+});
+test("Settings shortcut opens manual instructions when a native prompt is unavailable",async()=>{
+  const {nodes}=installUI("");
+  await nodes.installApp.handlers.click();
+  assert.equal(nodes.installDialog.open,true);
+  assert.equal(nodes.installInstructions.hidden,false);
 });

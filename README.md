@@ -1,4 +1,4 @@
-# NewsReader
+# Untracked News
 
 A personal, privacy-first news reader. No account, ads, analytics, cookies, third-party scripts, remote fonts, or hotlinked images. Every visitor receives the same static feed snapshot; ranking, preferences, explicit bookmarks and dismissals live only in their browser. No click or reading-time monitoring.
 
@@ -12,7 +12,7 @@ A personal, privacy-first news reader. No account, ads, analytics, cookies, thir
 
 ## Install on a phone
 
-Open https://lexkravitz.github.io/NewsReader/?install=1 for installation instructions. Compatible browsers can show a native install prompt; iPhone users can use Safari's Add to Home Screen. The manifest and original app icons provide a standalone web app. A scoped service worker caches only public app assets and previously downloaded feed snapshots for offline access; no personal preferences are uploaded. Opening publisher articles still requires a connection.
+Choose **Install shortcut** at the top of Settings, or open https://lexkravitz.github.io/NewsReader/?install=1 for installation instructions. Compatible browsers can show a native install prompt; iPhone users can use Safari's Add to Home Screen. The manifest and original app icons provide a standalone web app. A scoped service worker caches only public app assets and previously downloaded feed snapshots for offline access; no personal preferences are uploaded. Opening publisher articles still requires a connection.
 
 ## Deploy
 
@@ -31,4 +31,4 @@ Open http://localhost:8080. The collector uses only Python's standard library.
 
 ## Content
 
-Articles belong to their publishers. NewsReader is a personal link-and-headline reader, not a mirror of article bodies. A source-specific terms or access change should result in removal from the allowlist, not an attempt to circumvent it.
+Articles belong to their publishers. Untracked News is a personal link-and-headline reader, not a mirror of article bodies. A source-specific terms or access change should result in removal from the allowlist, not an attempt to circumvent it.

@@ -1,12 +1,12 @@
 "use strict";
 // This scope caches public app assets and shared feed snapshots only.
-// Never intercept publisher links or requests outside NewsReader.
+// Never intercept publisher links or requests outside Untracked News.
 const PREFIX="newsreader-pwa-";
-const SHELL=PREFIX+"shell-v4";
+const SHELL=PREFIX+"shell-v5";
 const FEEDS=PREFIX+"feeds-v1";
 const urlFor=path=>new URL(path,self.registration.scope).href;
 const home=urlFor("./");
-const shellFiles=["./","./style.css?v=4","./app.js?v=4","./install.js?v=4","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png"].map(urlFor);
+const shellFiles=["./","./style.css?v=5","./app.js?v=5","./install.js?v=5","./manifest.webmanifest?v=5","./icons/untracked-192.png","./icons/untracked-512.png","./icons/untracked-touch.png"].map(urlFor);
 const dataFiles=["./feed.json","./research.json"].map(urlFor);
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(SHELL).then(cache=>cache.addAll(shellFiles.map(url=>new Request(url,{cache:"reload",credentials:"omit"})))));

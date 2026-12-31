@@ -175,6 +175,16 @@ test("a later successful preview clears the previous unavailable appearance",asy
   await c.run("openPreview("+JSON.stringify(article)+")");
   assert.match(c.nodes.get("previewStatus").className,/preview-unavailable/);
   await c.run("openPreview("+JSON.stringify(article)+")");
-  assert.equal(c.nodes.get("previewStatus").className,"preview-status");
+  assert.equal(c.nodes.get("previewStatus").className,"preview-status preview-loaded");
+  assert.match(c.nodes.get("previewStatus").textContent,/Article text loaded/);
   assert.equal(c.nodes.get("previewBody").children[0].textContent,"Retrieved text");
+});
+
+test("successful preview reports extracted text and clearly marks truncated excerpts",async()=>{
+  for(const truncated of [false,true]){
+    const c=appContext(async()=>({ok:true,json:async()=>({ok:true,paragraphs:["Extracted article text"],truncated})}));
+    await c.run("openPreview("+JSON.stringify(article)+")");
+    assert.equal(c.nodes.get("previewStatus").className,"preview-status preview-loaded");
+    assert.equal(c.nodes.get("previewStatus").textContent,truncated?"✓ Article text loaded · Excerpt":"✓ Article text loaded · Text-only preview");
+  }
 });

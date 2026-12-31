@@ -228,7 +228,9 @@ async function openPreview(a){
     if(!clipped.length)throw Error("Preview unavailable");
     previewParagraphs(body,clipped);
     if(typeof data.author==="string"&&data.author.trim())$("previewAuthor").textContent=data.author.slice(0,240);
-    status.textContent="Text preview · Continue at the source";
+    status.className="preview-status preview-loaded";
+    const truncated=data.truncated===true||data.paragraphs.length>8||paragraphs.reduce((n,p)=>n+p.length,0)>4500;
+    status.textContent=truncated?"✓ Article text loaded · Excerpt":"✓ Article text loaded · Text-only preview";
   }catch{
     if(previewRequest===controller&&dialog.open){
       status.className="preview-status preview-unavailable";

@@ -2,21 +2,21 @@
   color-scheme:dark;
   --bg:#000;--surface:#101010;--surface-2:#191919;--ink:#f5f5f5;--muted:#b0b0b0;
   --subtle:#8b8b8b;--line:#262626;--accent:#ededed;--accent-bg:#202020;--danger:#f59b9a;
-  --preview-bg:#0d1622;--preview-line:#27394d;--preview-notice:#152439;--preview-notice-ink:#d6e5fa;
+  --preview-bg:#191222;--preview-line:#392b49;--preview-notice:#281d39;--preview-notice-ink:#eadbf9;
   font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
 }
 :root[data-theme="light"]{
   color-scheme:light;
   --bg:#fafbfc;--surface:#fff;--surface-2:#f0f3f5;--ink:#171c23;--muted:#606c79;--subtle:#77818b;
   --line:#e1e5e9;--accent:#207b56;--accent-bg:#e1f1e9;--danger:#af3b3b;
-  --preview-bg:#f2f6fc;--preview-line:#d3dfed;--preview-notice:#e3edf8;--preview-notice-ink:#294362;
+  --preview-bg:#f7f3fa;--preview-line:#e0d5eb;--preview-notice:#eee5f4;--preview-notice-ink:#51376b;
 }
 @media(prefers-color-scheme:light){
   :root[data-theme="system"]{
     color-scheme:light;
     --bg:#fafbfc;--surface:#fff;--surface-2:#f0f3f5;--ink:#171c23;--muted:#606c79;--subtle:#77818b;
     --line:#e1e5e9;--accent:#207b56;--accent-bg:#e1f1e9;--danger:#af3b3b;
-  --preview-bg:#f2f6fc;--preview-line:#d3dfed;--preview-notice:#e3edf8;--preview-notice-ink:#294362;
+  --preview-bg:#f7f3fa;--preview-line:#e0d5eb;--preview-notice:#eee5f4;--preview-notice-ink:#51376b;
   }
 }
 *{box-sizing:border-box}
@@ -226,6 +226,7 @@ button:disabled{cursor:wait;opacity:.6}
 .preview-head>div{min-width:0}.preview-head .icon-btn{flex:none}
 .preview-scroll{padding-top:17px;min-height:0;flex:1}
 .preview-scroll .preview-status{color:var(--muted);font-size:12px;margin:0 0 18px}
+.preview-scroll .preview-loaded{font-size:13px;font-weight:600;color:var(--preview-notice-ink)}
 .preview-scroll .preview-unavailable{font-size:13px;color:var(--preview-notice-ink);line-height:1.5;background:var(--preview-notice);border:1px solid var(--preview-line);border-radius:8px;padding:12px 14px}
 .preview-body p{font-size:16px;line-height:1.7;margin:0 0 1em;overflow-wrap:anywhere}
 .preview-full{text-decoration:none;display:inline-block;text-align:center}

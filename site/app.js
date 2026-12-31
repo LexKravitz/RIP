@@ -6,7 +6,13 @@ const NAV = [
 const DISPLAY = {"US":"U.S."};
 const DESCRIPTIONS = {"For you":"Ranked by your interests, not your clicks.","Latest":"All stories in reverse chronological order.","Saved":"Stories you have explicitly bookmarked on this device.","St. Louis":"Local St. Louis news and Missouri coverage."};
 const KEY = "newsreader.preferences.v1";
-const DEFAULT = {weights:{Science:4,Neuroscience:4,AI:4,Technology:4,DIY:3,Privacy:2,World:2,US:2,"St. Louis":3},keywords:"",ignored:"",disabled:[],hidden:[],saved:{},theme:"dark",themeVersion:2};
+const STARTER_RESEARCH = [
+  {name:"Dopamine",keywords:"dopamine, dopaminergic, D1R, D2R, mesolimbic"},
+  {name:"Basal ganglia",keywords:"basal ganglia, striatum, striatal, nucleus accumbens, ventral pallidum, globus pallidus, substantia nigra, nigrostriatal"},
+  {name:"Feeding & obesity",keywords:"feeding, obesity, obese, food intake, food reward, appetite, high-fat diet, overeating, adiposity, satiety, hunger"},
+  {name:"Mouse studies",keywords:"mouse, mice, murine"}
+];
+const DEFAULT = {researchInterests:STARTER_RESEARCH,weights:{Science:4,Neuroscience:4,AI:4,Technology:4,DIY:3,Privacy:2,World:2,US:2,"St. Louis":3},keywords:"",ignored:"",disabled:[],hidden:[],saved:{},theme:"dark",themeVersion:2};
 const $ = id => document.getElementById(id);
 const el = (tag, cls, txt) => {
   const n=document.createElement(tag); if(cls) n.className=cls; if(txt!==undefined) n.textContent=txt; return n;
@@ -22,9 +28,20 @@ function readPrefs(){
     if(p.saved&&typeof p.saved==="object"&&!Array.isArray(p.saved)) {
       for(const item of Object.values(p.saved).slice(-500)) {const a=normalizeArticle(item); if(a) result.saved[a.id]=a;}
     }
+    if(Array.isArray(p.researchInterests))result.researchInterests=normalizeInterests(p.researchInterests);
     if(["light","dark"].includes(p.theme) || (p.theme==="system" && p.themeVersion===2)) result.theme=p.theme;
     return result;
   } catch {return cloneDefault();}
+}
+function normalizeInterests(items){
+  const seen=new Set(),out=[];
+  for(const item of items.slice(0,10)){
+    if(!item||typeof item.name!=="string"||typeof item.keywords!=="string")continue;
+    const name=item.name.trim().slice(0,50),keywords=item.keywords.trim().slice(0,400);
+    if(!name||!terms(keywords).length||seen.has(name.toLowerCase()))continue;
+    seen.add(name.toLowerCase());out.push({name,keywords});
+  }
+  return out;
 }
 function cleanLink(raw){
   try {
@@ -43,7 +60,7 @@ function normalizeArticle(a){
 let pref=readPrefs(), page="For you", query="", limit=24;
 let data={articles:[],sources:[],feeds:{},generatedAt:null}, loading=true, error="", toastTimer;
 const RESEARCH_THEMES=["All papers","Intersection","Dopamine","Basal ganglia","Feeding & obesity","Mouse studies"];
-let research={papers:[],generatedAt:null}, researchLoading=false, researchLoaded=false, researchError="", researchTheme="All papers",researchSort="relevance";
+let research={papers:[],generatedAt:null}, researchLoading=false, researchLoaded=false, researchError="", researchTheme=pref.researchInterests.length?"My interests":"All papers",researchSort="relevance";
 function writePrefs(){
   try {localStorage.setItem(KEY,JSON.stringify(pref));}
   catch {toast("Storage is unavailable. Changes will last only until this tab closes.");}
@@ -112,6 +129,7 @@ function filtered(){
   const excluded=terms(pref.ignored),q=query.trim().toLowerCase();
   let list=src.filter(a=>page==="Saved"||(!pref.hidden.includes(a.id)&&!pref.disabled.includes(a.source)&&!hits(a,excluded).length));
   if(page==="For you") list=list.filter(a=>a.topics.some(t=>pref.weights[t]>0)||hits(a,terms(pref.keywords)).length);
+  else if(page==="My keywords")list=list.filter(a=>hits(a,terms(pref.keywords)).length);
   else if(TOPICS.includes(page)) list=list.filter(a=>a.topics.includes(page));
   if(q)list=list.filter(a=>hay(a).includes(q));
   return page==="For you"?rankDiverse(list):[...list].sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
@@ -164,7 +182,8 @@ function showPage(t){
 }
 function renderNav(){
   const nav=$("navigation"),left=nav.scrollLeft;nav.replaceChildren();
-  for(const [name] of NAV){
+  const tabs=terms(pref.keywords).length?[...NAV.slice(0,3),["My keywords"],...NAV.slice(3)]:NAV;
+  for(const [name] of tabs){
     const b=el("button","nav-btn"+(page===name?" active":""),DISPLAY[name]||name);
     b.type="button";
     if(page===name)b.setAttribute("aria-current","page");
@@ -177,19 +196,45 @@ function normalizePaper(p){
   return {id:p.id,pmcid:p.pmcid,title:p.title.slice(0,450),authors:String(p.authors||"").slice(0,500),journal:String(p.journal||"Europe PMC").slice(0,160),publishedAt:p.publishedAt,url:"https://pmc.ncbi.nlm.nih.gov/articles/"+p.pmcid+"/",summary:String(p.summary||"").slice(0,350),themes:Array.isArray(p.themes)?p.themes.filter(t=>RESEARCH_THEMES.includes(t)&&t!=="All papers"&&t!=="Intersection"):[],terms:Array.isArray(p.terms)?p.terms.filter(t=>typeof t==="string").slice(0,320):[],citedBy:Number.isFinite(p.citedBy)&&p.citedBy>=0?p.citedBy:null};
 }
 function paperTokens(s){return s.toLowerCase().match(/[\p{L}\p{N}]+(?:[-'][\p{L}\p{N}]+)*/gu)||[];}
+const paperWordCache=new WeakMap();
 function paperMatches(p,q){
   const tokens=paperTokens(q);if(!tokens.length)return true;
-  const words=new Set([...paperTokens(p.title+" "+p.authors+" "+p.journal+" "+p.summary),...p.terms]);
+  let words=paperWordCache.get(p);
+  if(!words){words=new Set([...paperTokens(p.title+" "+p.authors+" "+p.journal+" "+p.summary),...p.terms]);paperWordCache.set(p,words);}
   return tokens.every(t=>words.has(t)||(t.length>=4&&[...words].some(w=>w.startsWith(t))));
+}
+function interestMatches(p,interest){
+  // Metadata and abstract terms are already downloaded; no network request.
+  // Multi-word aliases use co-occurring words when only abstract terms are available.
+  return terms(interest.keywords).some(term=>paperMatches(p,term));
+}
+const interestCache=new WeakMap();
+function matchedInterests(p){
+  const cached=interestCache.get(p);
+  if(cached?.settings===pref.researchInterests)return cached.matches;
+  const matches=pref.researchInterests.filter(interest=>interestMatches(p,interest));
+  interestCache.set(p,{settings:pref.researchInterests,matches});return matches;
+}
+function researchTabs(){
+  const interests=pref.researchInterests;
+  return [["All papers","All papers"],...(interests.length?[["My interests","My interests"]]:[]),...(interests.length>1?[["Intersection","Intersection"]]:[]),...interests.map((t,i)=>["interest:"+i,t.name])];
+}
+function researchFilter(p,theme){
+  if(theme==="All papers")return true;
+  const matches=matchedInterests(p);
+  if(theme==="My interests")return matches.length>0;
+  if(theme==="Intersection")return pref.researchInterests.length>1&&matches.length===pref.researchInterests.length;
+  const selected=pref.researchInterests[Number(theme.split(":")[1])];
+  return !!selected&&matches.includes(selected);
 }
 function paperScore(p,q){
   const d=Math.max(0,(Date.now()-Date.parse(p.publishedAt))/86400000),title=p.title.toLowerCase(),tokens=paperTokens(q);
-  let score=p.themes.reduce((s,t)=>s+(t==="Mouse studies"?1:5),0)+12*Math.exp(-d/365)+Math.log1p(p.citedBy||0)*1.2;
+  let score=matchedInterests(p).length*7+12*Math.exp(-d/365)+Math.log1p(p.citedBy||0)*1.2;
   if(tokens.length){const match=title.includes(q.trim().toLowerCase());score+=match?25:0;score+=tokens.filter(t=>title.includes(t)).length*12;}
   return score;
 }
 function paperResults(){
-  const results=research.papers.filter(p=>(researchTheme==="All papers"||(researchTheme==="Intersection"?["Dopamine","Basal ganglia","Feeding & obesity"].every(t=>p.themes.includes(t)):p.themes.includes(researchTheme)))&&paperMatches(p,query));
+  const results=research.papers.filter(p=>paperMatches(p,query)&&researchFilter(p,researchTheme));
   if(researchSort==="newest")return results.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
   if(researchSort==="cited")return results.sort((a,b)=>(b.citedBy??-1)-(a.citedBy??-1)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
   return results.sort((a,b)=>paperScore(b,query)-paperScore(a,query));
@@ -206,7 +251,7 @@ function paperCard(p){
   if(p.authors)card.append(el("p","paper-authors",p.authors.length>220?p.authors.slice(0,220).replace(/[^,]*$/,"")+" et al.":p.authors));
   if(p.summary)card.append(el("p","summary",p.summary));
   const themes=el("div","paper-themes");
-  for(const t of p.themes.filter(t=>t!=="Mouse studies"))themes.append(el("span","theme-tag",t));
+  for(const t of matchedInterests(p))themes.append(el("span","theme-tag",t.name));
   if(themes.children.length)card.append(themes);
   const footer=el("div","story-bottom");footer.append(link(p,"Read full paper ↗","read-link"));
   const actions=el("div","story-actions"),saved=!!pref.saved[p.id];
@@ -215,8 +260,8 @@ function paperCard(p){
 }
 function renderResearch(){
   const themes=$("researchThemes"),left=themes.scrollLeft;themes.replaceChildren();
-  for(const t of RESEARCH_THEMES){
-    const b=el("button","theme-btn"+(researchTheme===t?" active":""),t);b.type="button";b.setAttribute("aria-pressed",String(researchTheme===t));b.addEventListener("click",()=>{researchTheme=t;limit=24;render();});themes.append(b);
+  for(const [t,label] of researchTabs()){
+    const b=el("button","theme-btn"+(researchTheme===t?" active":""),label);b.type="button";b.setAttribute("aria-pressed",String(researchTheme===t));b.addEventListener("click",()=>{researchTheme=t;limit=24;render();});themes.append(b);
   }
   themes.scrollLeft=left;
   $("researchSort").value=researchSort;
@@ -225,7 +270,7 @@ function renderResearch(){
   if(results.length)results.slice(0,limit).forEach(p=>feed.append(paperCard(p)));
   else{
     const empty=el("div","empty");
-    const msg=researchLoading?["Loading research papers…","The scholarly index is downloaded from this site."]:!research.papers.length?["Research index not available yet","The next collection will populate open-access papers."]:["No matching papers","Try broader keywords or select All papers."];
+    const msg=researchLoading?["Loading research papers…","The scholarly index is downloaded from this site."]:!research.papers.length?["Research index not available yet","The next collection will populate open-access papers."]:["No matching papers","Try broader keywords, edit your research interests in Settings, or select All papers."];
     empty.append(el("h2","",msg[0]),el("p","",msg[1]));feed.append(empty);
   }
   $("more").hidden=results.length<=limit;$("more").textContent="Load more papers";
@@ -274,12 +319,28 @@ async function load(){
   } catch(e){error="Could not refresh headlines. Try again shortly.";}
   finally{loading=false;$("refresh").disabled=false;render();}
 }
+function addInterestRow(interest={name:"",keywords:""}){
+  const list=$("researchInterests");if(list.children.length>=10)return;
+  const row=el("div","interest-row"),head=el("div","interest-head"),name=el("input","field interest-name"),keywords=el("input","field interest-keywords"),remove=el("button","text-btn","Remove");
+  name.value=interest.name;name.maxLength=50;name.placeholder="Topic name (e.g. Climate)";
+  name.setAttribute("aria-label","Research topic name");name.autocomplete="off";
+  keywords.value=interest.keywords;keywords.maxLength=400;keywords.placeholder="Keywords, phrases, synonyms";
+  keywords.setAttribute("aria-label","Research topic keywords");keywords.autocomplete="off";
+  remove.type="button";remove.addEventListener("click",()=>{row.remove();$("addInterest").disabled=false;});
+  head.append(name,remove);row.append(head,keywords);list.append(row);
+  $("addInterest").disabled=list.children.length>=10;
+}
+function setInterestRows(interests){
+  $("researchInterests").replaceChildren();$("addInterest").disabled=false;
+  interests.forEach(addInterestRow);
+}
 function openSettings(){
   const weights=$("weights");weights.replaceChildren();
   for(const t of TOPICS){
     const row=el("div","weight-row"),lab=el("label","",DISPLAY[t]||t),input=el("input"),o=el("output","",pref.weights[t]);
     const id="weight-"+t.replace(/\W+/g,"-");lab.htmlFor=id;input.type="range";input.min="0";input.max="5";input.step="1";input.value=pref.weights[t];input.id=id;input.dataset.topic=t;o.htmlFor=id;input.addEventListener("input",()=>{o.value=input.value;});row.append(lab,input,o);weights.append(row);
   }
+  setInterestRows(pref.researchInterests);
   $("keywords").value=pref.keywords;$("ignored").value=pref.ignored;$("theme").value=pref.theme;
   const source=$("sources");source.replaceChildren();
   for(const name of [...new Set(data.sources.map(s=>s.name))].sort()){
@@ -291,6 +352,11 @@ function openSettings(){
 function saveSettings(){
   for(const n of $("weights").querySelectorAll("input"))pref.weights[n.dataset.topic]=Number(n.value);
   pref.keywords=$("keywords").value.slice(0,1000);pref.ignored=$("ignored").value.slice(0,1000);pref.theme=$("theme").value;
+  const rows=[...$("researchInterests").querySelectorAll(".interest-row")];
+  const interests=rows.map(row=>({name:row.querySelector(".interest-name").value,keywords:row.querySelector(".interest-keywords").value}));
+  pref.researchInterests=normalizeInterests(interests);
+  researchTheme=pref.researchInterests.length?"My interests":"All papers";
+  if(page==="My keywords"&&!terms(pref.keywords).length)page="For you";
   const checks=[...$("sources").querySelectorAll("input")];if(checks.length)pref.disabled=checks.filter(n=>!n.checked).map(n=>n.dataset.publisher);
   applyTheme();writePrefs();$("settingsDialog").close();limit=24;render();toast("Preferences saved locally.");
 }
@@ -306,11 +372,14 @@ function openPrivacy(){
 $("refresh").addEventListener("click",()=>page==="Research"?loadResearch():load());
 $("researchSort").addEventListener("change",e=>{researchSort=e.target.value;limit=24;render();});
 $("settings").addEventListener("click",openSettings);
+$("addInterest").addEventListener("click",()=>addInterestRow());
+$("starterInterests").addEventListener("click",()=>{if(!$("researchInterests").children.length||confirm("Replace research topics with the neuroscience starter set?"))setInterestRows(STARTER_RESEARCH);});
+$("clearInterests").addEventListener("click",()=>setInterestRows([]));
 $("about").addEventListener("click",openPrivacy);
 $("closeSettings").addEventListener("click",()=>$("settingsDialog").close());
 $("closePrivacy").addEventListener("click",()=>$("privacyDialog").close());
 $("saveSettings").addEventListener("click",saveSettings);
 $("more").addEventListener("click",()=>{limit+=24;render();});
 $("search").addEventListener("input",e=>{query=e.target.value;limit=24;render();});
-$("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories and dismissals on this device?")){pref=cloneDefault();writePrefs();applyTheme();$("settingsDialog").close();render();toast("Local data reset.");}});
+$("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories and dismissals on this device?")){pref=cloneDefault();researchTheme="My interests";if(page==="My keywords")page="For you";writePrefs();applyTheme();$("settingsDialog").close();render();toast("Local data reset.");}});
 applyTheme();load();

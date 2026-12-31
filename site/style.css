@@ -170,3 +170,13 @@ button:disabled{cursor:wait;opacity:.6}
   .sort-label select{max-width:100px;padding:7px 4px}
   .paper-authors{font-size:12px}
 }
+
+.interest-list{display:grid;gap:8px;margin-top:12px}
+.interest-row{border:1px solid var(--line);border-radius:9px;padding:9px}
+.interest-head{display:flex;gap:9px;align-items:center}
+.interest-head .field{flex:1;min-width:0}
+.interest-head button{flex-shrink:0;font-size:12px;padding:8px 4px}
+.interest-row .field{margin:3px 0}
+.interest-actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0}
+.interest-actions button{min-height:36px}
+.interest-actions button:disabled{opacity:.45;cursor:default}

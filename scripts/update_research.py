@@ -26,7 +26,8 @@ THEME_PATTERNS={
   "Feeding & obesity":r"\b(feeding|obesity|obese|food intake|food reward|appetite|high[- ]fat diet|overeating|overweight|adiposity|satiety|hunger)\b",
   "Mouse studies":r"\b(mouse|mice|murine)\b",
 }
-MAX_PAPERS=1200
+MAX_PAPERS=2500
+INDEX_VERSION=2
 STOP=set("the and a an for in to from with of or as are is was were be by at on this that these those it its their they we our has have had using used use results showed shown study studies present however may can which between both than more such not also during after before data found".split())
 def terms(text):
     # Alphabetical distinct terms retain search coverage without mirroring
@@ -45,6 +46,18 @@ def queries(now):
       ("feeding-obesity",f"{FOOD} AND {NEURAL} AND {MICE} AND {recent} AND {base}","FIRST_PDATE_D desc",260),
       ("intersection-recent",f"{combo} AND {recent} AND {base}","FIRST_PDATE_D desc",230),
       ("intersection-classic",f"{combo} AND FIRST_PDATE:[1900-01-01 TO {end}] AND {base}","CITED desc",200),
+      # Shared, broad samples make custom interests useful beyond the starter set.
+      *[(name,f"TITLE_ABS:({expression}) AND {recent} AND {base}","FIRST_PDATE_D desc",120)
+        for name,expression in [
+          ("general-neuroscience","neuroscience OR brain OR neuronal OR neurodegeneration OR cognition"),
+          ("genetics-cell-biology","genomics OR genetics OR transcriptomics OR epigenetics OR cellular"),
+          ("medicine-public-health","clinical OR epidemiology OR public health OR therapeutics"),
+          ("ecology-climate","ecology OR biodiversity OR climate OR conservation"),
+          ("psychology-behavior","psychology OR behaviour OR behavior OR mental health"),
+          ("computing-engineering","machine learning OR artificial intelligence OR robotics OR engineering"),
+          ("chemistry-materials","chemistry OR polymers OR materials OR nanotechnology"),
+          ("physics-earth-science","physics OR geophysics OR astronomy OR planetary science"),
+        ]],
     ]
 
 def parse_record(record):
@@ -107,7 +120,7 @@ def main():
     except (OSError,ValueError):pass
     try: fresh=now-datetime.fromisoformat(prior.get("generatedAt","").replace("Z","+00:00"))<timedelta(hours=20)
     except (ValueError,TypeError):fresh=False
-    if fresh and not args.force and prior.get("papers"):
+    if fresh and not args.force and prior.get("indexVersion")==INDEX_VERSION and prior.get("papers") and all(v.get("status")=="ok" for v in prior.get("queryStatus",{}).values()):
         args.output.parent.mkdir(parents=True,exist_ok=True);args.output.write_text(json.dumps(prior,ensure_ascii=False,separators=(",",":"))+"\n")
         print("Using recent scholarly index.");return
     status={};papers={}
@@ -125,7 +138,7 @@ def main():
     if ok<len(status):
         for p in prior.get("papers",[]):
             if p.get("id") and p.get("pmcid") and p["id"] not in papers:papers[p["id"]]=p
-    snapshot={"schemaVersion":1,"generatedAt":iso(now) if ok else prior.get("generatedAt"),
+    snapshot={"schemaVersion":1,"indexVersion":INDEX_VERSION,"generatedAt":iso(now) if ok else prior.get("generatedAt"),
       "queryStatus":status,"papers":sorted(papers.values(),key=lambda p:p["publishedAt"],reverse=True)[:MAX_PAPERS]}
     for path in (args.output,args.cache):
         path.parent.mkdir(parents=True,exist_ok=True);temp=path.with_suffix(".tmp");temp.write_text(json.dumps(snapshot,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8");temp.replace(path)

@@ -43,10 +43,26 @@ test("dark is default and legacy system defaults migrate",()=>{
 test("research searches abstract terms and authors with AND matching",()=>{
   assert.equal(run(`const p={title:"Feeding in mice",authors:"A Smith",journal:"Journal",summary:"Circuit selectivity",terms:["dopamine","striatum"]};paperMatches(p,"dopamine smith")&&!paperMatches(p,"dopamine humans")`),true);
 });
-test("research intersection restricts to all three topics",()=>{
-  assert.equal(run(`const base={publishedAt:new Date().toISOString(),title:"Study",authors:"",journal:"",summary:"",terms:[],citedBy:0};
-  research.papers=[{...base,id:"A",themes:["Dopamine","Basal ganglia","Feeding & obesity"]},{...base,id:"B",themes:["Dopamine","Basal ganglia"]}];
+test("research intersection respects locally configured topics",()=>{
+  assert.equal(run(`pref.researchInterests=[{name:"Circuits",keywords:"dopamine"},{name:"Food",keywords:"feeding"}];
+  const base={publishedAt:new Date().toISOString(),title:"Study",authors:"",journal:"",summary:"",terms:[],citedBy:0};
+  research.papers=[{...base,id:"A",terms:["dopamine","feeding"]},{...base,id:"B",terms:["dopamine"]}];
   researchTheme="Intersection";paperResults().length===1&&paperResults()[0].id==="A"`),true);
+});
+test("custom research preferences persist locally and clearing stays cleared",()=>{
+  assert.equal(run(`localStorage.setItem(KEY,JSON.stringify({researchInterests:[{name:"Ecology",keywords:"forest, biodiversity"}]}));pref=readPrefs();pref.researchInterests[0].name`),"Ecology");
+  assert.equal(run(`localStorage.setItem(KEY,JSON.stringify({researchInterests:[]}));readPrefs().researchInterests.length`),0);
+});
+test("custom topic aliases work and topic cache updates on edit",()=>{
+  assert.equal(run(`const p={title:"Forest dynamics",authors:"",journal:"",summary:"",terms:["biodiversity"],citedBy:0};
+  pref.researchInterests=[{name:"Ecology",keywords:"trees, biodiversity"}];
+  const before=researchFilter(p,"interest:0");pref.researchInterests=[{name:"Robots",keywords:"robotics"}];
+  before&&!researchFilter(p,"interest:0")&&researchFilter(p,"All papers")`),true);
+});
+test("news My keywords uses the same local preferences",()=>{
+  assert.equal(run(`pref.keywords="climate";page="My keywords";
+  const base={publishedAt:new Date().toISOString(),summary:"",topics:["World"],source:"A"};
+  data.articles=[{...base,id:"a",title:"Climate news"},{...base,id:"b",title:"Other news"}];filtered().length===1&&filtered()[0].id==="a"`),true);
 });
 test("research result links require a valid PMC identifier",()=>{
   assert.equal(run(`normalizePaper({id:"paper-pmc123",pmcid:"PMC123",title:"An open paper",publishedAt:"2026-01-01"}).url`),"https://pmc.ncbi.nlm.nih.gov/articles/PMC123/");

@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="A personal news reader for public, free-to-read stories. No tracking.">
   <title>NewsReader</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="topbar">
@@ -39,11 +39,16 @@
 <dialog id="settingsDialog" class="dialog">
   <div class="dialog-head"><div><h2>Make it your own</h2><p>Everything here is stored only on this device.</p></div><button id="closeSettings" class="icon-btn" aria-label="Close settings">×</button></div>
   <div class="dialog-scroll">
-    <h3>Prioritize topics</h3><p class="hint">Set 0 to leave a topic out of For you, or 5 to give it more weight.</p>
+    <h3>News interests</h3><p class="hint">Set 0 to leave a topic out of For you, or 5 to give it more weight.</p>
     <div id="weights" class="weights"></div>
     <h3>Words that matter to you</h3>
-    <label for="keywords">Show me more of</label><input id="keywords" class="field" placeholder="e.g. neuroscience, robotics, urban design" autocomplete="off"><p class="hint">Separate words or phrases with commas.</p>
+    <label for="keywords">Show me more of</label><input id="keywords" class="field" placeholder="e.g. neuroscience, robotics, urban design" autocomplete="off"><p class="hint">Separate words or phrases with commas. They also appear together in the My keywords tab.</p>
     <label for="ignored">Show me less of (exclude matching stories)</label><input id="ignored" class="field" placeholder="e.g. celebrity, sports betting" autocomplete="off">
+    <h3>Research interests</h3>
+    <p class="hint">Add your own research topics. Give each a name and comma-separated words or phrases. Each topic becomes a tab in Research. Intersection shows papers matching every topic.</p>
+    <div id="researchInterests" class="interest-list"></div>
+    <div class="interest-actions"><button id="addInterest" class="text-btn" type="button">+ Add topic</button><button id="starterInterests" class="text-btn" type="button">Neuroscience example</button><button id="clearInterests" class="text-btn" type="button">Clear topics</button></div>
+    <p class="hint">Search and matching stay on this device. The shared open-access index covers a limited selection of fields, not all published research.</p>
     <h3>Publishers</h3><p class="hint">Only allowlisted free-to-read sources are collected. Turn off any publisher you don't want to see.</p>
     <div id="sources" class="sources"></div>
     <h3>Appearance</h3>
@@ -62,7 +67,7 @@
     <h3>What happens when you open a story?</h3>
     <p>Links go directly to the publisher, with common tracking parameters removed and referrer sharing disabled. Publishers and GitHub's hosting infrastructure may still record traffic. Your browser's own privacy settings apply.</p>
     <h3>Research search</h3>
-    <p>The Research tab searches a local index of open-access papers collected from Europe PMC using fixed topic queries. It searches titles, authors, journals and abstract terms. It is not a search of every scholarly paper, and your queries are never sent to Europe PMC. Full text opens in PubMed Central.</p>
+    <p>The Research tab searches a shared index of open-access papers collected from Europe PMC using fixed collection queries. Your custom research topics are saved on this device and matched locally. It searches titles, authors, journals and abstract terms. It is not a search of every scholarly paper, and your queries are never sent to Europe PMC. Full text opens in PubMed Central.</p>
     <h3>How recommendations work</h3>
     <p>For you ranks articles with explicit topic weights, keyword matches and recency, then mixes publishers. It groups similar headlines approximately. It never learns from what you open or how long you read.</p>
     <h3>Feed status</h3><div id="statusList" class="sources"></div>
@@ -70,6 +75,6 @@
   </div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

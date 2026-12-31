@@ -2,18 +2,21 @@
   color-scheme:dark;
   --bg:#000;--surface:#101010;--surface-2:#191919;--ink:#f5f5f5;--muted:#b0b0b0;
   --subtle:#8b8b8b;--line:#262626;--accent:#ededed;--accent-bg:#202020;--danger:#f59b9a;
+  --preview-bg:#0d1622;--preview-line:#27394d;--preview-notice:#152439;--preview-notice-ink:#d6e5fa;
   font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
 }
 :root[data-theme="light"]{
   color-scheme:light;
   --bg:#fafbfc;--surface:#fff;--surface-2:#f0f3f5;--ink:#171c23;--muted:#606c79;--subtle:#77818b;
   --line:#e1e5e9;--accent:#207b56;--accent-bg:#e1f1e9;--danger:#af3b3b;
+  --preview-bg:#f2f6fc;--preview-line:#d3dfed;--preview-notice:#e3edf8;--preview-notice-ink:#294362;
 }
 @media(prefers-color-scheme:light){
   :root[data-theme="system"]{
     color-scheme:light;
     --bg:#fafbfc;--surface:#fff;--surface-2:#f0f3f5;--ink:#171c23;--muted:#606c79;--subtle:#77818b;
     --line:#e1e5e9;--accent:#207b56;--accent-bg:#e1f1e9;--danger:#af3b3b;
+  --preview-bg:#f2f6fc;--preview-line:#d3dfed;--preview-notice:#e3edf8;--preview-notice-ink:#294362;
   }
 }
 *{box-sizing:border-box}
@@ -216,11 +219,14 @@ button:disabled{cursor:wait;opacity:.6}
 @media(max-width:370px){.brand{font-size:17px;gap:6px}.top-actions{gap:4px}.mark{width:30px;height:30px}}
 
 .preview-setup{margin:20px 0 12px;color:var(--muted);font-size:13px}.preview-setup summary{cursor:pointer;margin-bottom:8px;font-weight:600;color:var(--ink)}
-.preview-dialog{max-width:min(94vw,720px);background:var(--bg);max-height:88dvh}
+.preview-dialog{max-width:min(94vw,720px);background:var(--preview-bg);border-color:var(--preview-line);max-height:88dvh}
+.preview-dialog .dialog-head,.preview-dialog .dialog-foot{border-color:var(--preview-line)}
+.preview-dialog .icon-btn{background:var(--preview-notice);border-color:var(--preview-line)}
 .preview-head h2{font-size:24px;line-height:1.28;margin:8px 0;overflow-wrap:anywhere}
 .preview-head>div{min-width:0}.preview-head .icon-btn{flex:none}
 .preview-scroll{padding-top:17px;min-height:0;flex:1}
 .preview-scroll .preview-status{color:var(--muted);font-size:12px;margin:0 0 18px}
+.preview-scroll .preview-unavailable{font-size:13px;color:var(--preview-notice-ink);line-height:1.5;background:var(--preview-notice);border:1px solid var(--preview-line);border-radius:8px;padding:12px 14px}
 .preview-body p{font-size:16px;line-height:1.7;margin:0 0 1em;overflow-wrap:anywhere}
 .preview-full{text-decoration:none;display:inline-block;text-align:center}
 #previewAuthor:empty{display:none}

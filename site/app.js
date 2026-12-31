@@ -206,11 +206,12 @@ async function openPreview(a){
   $("previewSource").textContent=[a.source||a.journal, a.publishedAt?new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric"}).format(new Date(a.publishedAt)):""].filter(Boolean).join(" · ");
   $("previewAuthor").textContent=a.authors||"";
   $("previewFull").href=a.url;
-  const summary=a.summary||"No excerpt was supplied by the publisher. Open the full page to read it.";
-  previewParagraphs(body,[summary]);
+  const summary=typeof a.summary==="string"?a.summary.trim():"";
+  previewParagraphs(body,[summary||"No publisher-provided excerpt is available."]);
   $("previewScroll").scrollTop=0;
   const useWorker=pref.previewEnabled&&pref.previewWorker;
-  status.textContent=useWorker?"Loading text preview…":"Publisher-provided preview";
+  status.className="preview-status";
+  status.textContent=useWorker?"Loading text preview…":summary?"Publisher-provided excerpt":"No text preview available";
   if(!dialog.open)dialog.showModal();
   if(!useWorker)return;
   const controller=new AbortController();previewRequest=controller;
@@ -229,7 +230,12 @@ async function openPreview(a){
     if(typeof data.author==="string"&&data.author.trim())$("previewAuthor").textContent=data.author.slice(0,240);
     status.textContent="Text preview · Continue at the source";
   }catch{
-    if(previewRequest===controller&&dialog.open)status.textContent="Full text preview unavailable · Publisher-provided excerpt";
+    if(previewRequest===controller&&dialog.open){
+      status.className="preview-status preview-unavailable";
+      status.textContent=summary
+        ?"Article text unavailable. Some publishers restrict previews, or the page may be temporarily unreachable. Showing the publisher’s excerpt instead."
+        :"Article text unavailable. The publisher may restrict previews or the page may be temporarily unreachable. Open the full page to read it.";
+    }
   }finally{clearTimeout(timeout);if(previewRequest===controller)previewRequest=null;}
 }
 function action(label,symbol,run,pressed=false){

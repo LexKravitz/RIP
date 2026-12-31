@@ -120,7 +120,8 @@ test("failure preserves the excerpt and full page link",async()=>{
   const c=appContext(async()=>{throw Error("network");});
   await c.run("pref.previewWorker=normalizePreviewWorker("+JSON.stringify(base)+");openPreview("+JSON.stringify(article)+")");
   assert.equal(c.nodes.get("previewBody").children[0].textContent,article.summary);
-  assert.match(c.nodes.get("previewStatus").textContent,/unavailable/);
+  assert.match(c.nodes.get("previewStatus").textContent,/Article text unavailable.+publisher’s excerpt/);
+  assert.match(c.nodes.get("previewStatus").className,/preview-unavailable/);
   assert.equal(c.nodes.get("previewFull").href,article.url);
 });
 test("preview configuration refuses arbitrary hosts and paths",()=>{
@@ -160,4 +161,20 @@ test("tapping outside the preview dismisses it but scrolling or clicking inside 
     handlers.pointerdown(outside);handlers.click(inside);const safeMove=d.open;
     handlers.pointerdown(outside);handlers.pointercancel();handlers.click(outside);const safeCancel=d.open;
     handlers.pointerdown(outside);handlers.click(outside);safeDrag&&safeMove&&safeCancel&&!d.open&&d.closed===1`),true);
+});
+
+test("unavailable preview without an RSS excerpt explains how to read the article",async()=>{
+  const c=appContext(async()=>({ok:true,json:async()=>({ok:false})}));
+  await c.run("openPreview("+JSON.stringify({...article,summary:""})+")");
+  assert.match(c.nodes.get("previewStatus").textContent,/Article text unavailable.+Open the full page/);
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,"No publisher-provided excerpt is available.");
+  assert.equal(c.nodes.get("previewFull").href,article.url);
+});
+test("a later successful preview clears the previous unavailable appearance",async()=>{
+  let calls=0;const c=appContext(async()=>({ok:true,json:async()=>++calls===1?{ok:false}:{ok:true,paragraphs:["Retrieved text"]}}));
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.match(c.nodes.get("previewStatus").className,/preview-unavailable/);
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(c.nodes.get("previewStatus").className,"preview-status");
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,"Retrieved text");
 });

@@ -41,12 +41,12 @@ button:disabled{cursor:wait;opacity:.6}
 .icon-btn{display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:21px;line-height:1;width:39px;height:39px}
 .icon-btn:hover{background:var(--surface-2)}
 .tabbar{max-width:1060px;margin:auto;padding:0 24px}
-#navigation{display:flex;align-items:center;gap:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 0 11px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#navigation{display:flex;align-items:center;gap:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 0 11px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:auto}
 #navigation::-webkit-scrollbar{display:none}
-.nav-item{flex:none;display:flex;align-items:center;border:1px solid transparent;border-radius:8px;color:var(--muted);touch-action:pan-y}
+.nav-item{flex:none;display:flex;align-items:center;border:1px solid transparent;border-radius:8px;color:var(--muted);touch-action:auto}
 .nav-item:hover{background:var(--surface);color:var(--ink)}
 .nav-item.active{background:var(--accent-bg);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 18%,transparent)}
-.nav-btn{flex:none;border:0;border-radius:7px;background:transparent;color:inherit;padding:8px 10px;font-weight:600;white-space:nowrap;font-size:13px;line-height:1.35;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.nav-btn{flex:none;border:0;border-radius:7px;background:transparent;color:inherit;padding:8px 10px;font-weight:600;white-space:nowrap;font-size:13px;line-height:1.35;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:auto}
 .nav-item:has(.nav-close) .nav-btn{padding-right:2px}
 .nav-close{flex:none;display:grid;place-items:center;width:26px;min-height:33px;padding:0 4px;border:0;border-radius:7px;background:transparent;color:var(--subtle);opacity:.65;font-size:17px;line-height:1}
 .nav-close:hover,.nav-close:focus-visible{opacity:1;color:var(--ink);background:var(--surface-2)}

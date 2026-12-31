@@ -260,3 +260,121 @@ test("vertical scrolling, right swipe, short swipe, mouse selection, nested cont
   h.event("pointerdown",220,100);h.event("pointermove",100,100);h.event("pointercancel",100,100);h.event("pointerup",100,100);
   h.flush();assert.equal(h.hidden(),0);assert.equal(h.classes.has("swipe-dismissed"),false);
 });
+
+function navHarness(){
+  const navEvents={},windowEvents={},timers=new Map(),frames=new Map(),store=new Map();
+  let nextId=1,items=[],scrollLeft=0,captures=0,scrollWrites=0,rebuilds=0;
+  const cls=()=>{const values=new Set();return{add:k=>values.add(k),remove:k=>values.delete(k),contains:k=>values.has(k),toggle(k,on){if(on)values.add(k);else values.delete(k);}};};
+  const nav={
+    classList:cls(),addEventListener:(k,fn,options)=>navEvents[k]={fn,options},
+    querySelectorAll:()=>items,insertBefore(item,before){
+      items.splice(items.indexOf(item),1);items.splice(before?items.indexOf(before):items.length,0,item);
+    },
+    getBoundingClientRect:()=>({left:0,right:350}),setPointerCapture(){captures++;},hasPointerCapture(){return false;},
+    replaceChildren(){rebuilds++;items=[];},append(item){items.push(item);}
+  };
+  Object.defineProperty(nav,"scrollLeft",{get:()=>scrollLeft,set:v=>{scrollLeft=v;scrollWrites++;}});
+  const window={addEventListener:(k,fn,options)=>windowEvents[k]={fn,options}};
+  function makeItem(name){
+    const item={dataset:{page:name},classList:cls(),getBoundingClientRect(){const left=100*items.indexOf(this)-scrollLeft;return {left,width:100};},scrollIntoView(){}};
+    const btn={attrs:{},closest:sel=>sel===".nav-item"?item:sel===".nav-btn"?btn:null,focus(){},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];}};
+    Object.defineProperty(item,"nextSibling",{get(){return items[items.indexOf(item)+1]||null}});
+    item.querySelector=()=>btn;
+    return item;
+  }
+  const ctx=vm.createContext({URL,Date,Intl,console,window,document:{getElementById:()=>nav},
+    localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},
+    setTimeout:(fn,ms)=>{const id=nextId++;timers.set(id,{fn,ms});return id;},
+    clearTimeout:id=>timers.delete(id),requestAnimationFrame:fn=>{const id=nextId++;frames.set(id,fn);return id;},cancelAnimationFrame:id=>frames.delete(id)});
+  vm.runInContext(code,ctx);
+  items=Array.from(vm.runInContext("navigationPages()",ctx),makeItem);
+  const evaluate=source=>vm.runInContext(source,ctx);
+  evaluate("wireNavigationReordering($('navigation'))");
+  const getTarget=()=>items[0].querySelector(".nav-btn");
+  function touch(type,x,y,options={}){
+    const finger={identifier:1,clientX:x,clientY:y};
+    const e={target:getTarget(),changedTouches:[finger],touches:type==="touchend"||type==="touchcancel"?[]:[finger],cancelable:true,preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;},...options};
+    navEvents[type].fn(e);return e;
+  }
+  function pointer(type,x,y,options={}){
+    const e={target:getTarget(),clientX:x,clientY:y,pointerType:"mouse",button:0,pointerId:1,isPrimary:true,cancelable:true,preventDefault(){this.prevented=true;},...options};
+    (type==="pointerdown"?navEvents:windowEvents)[type].fn(e);return e;
+  }
+  function timer(){for(const [id,t] of [...timers]){timers.delete(id);assert.equal(t.ms,500);t.fn();}}
+  return {nav,items:()=>items,touch,pointer,timer,evaluate,frames,store,getTarget,navEvents,names:()=>items.map(x=>x.dataset.page),captures:()=>captures,scrollWrites:()=>scrollWrites,rebuilds:()=>rebuilds,scroll(v){scrollLeft=v;navEvents.scroll.fn({});}};
+}
+
+test("navigation uses native horizontal touch scrolling instead of manually assigning scrollLeft",()=>{
+  const h=navHarness(),before=h.names();
+  h.pointer("pointerdown",50,10,{pointerType:"touch"});
+  h.touch("touchstart",50,10);const move=h.touch("touchmove",10,12);
+  assert.equal(move.prevented,undefined);assert.equal(h.scrollWrites(),0);assert.equal(h.captures(),0);
+  h.timer();assert.equal(h.nav.classList.contains("is-reordering"),false);
+  const end=h.touch("touchend",10,12);assert.equal(end.prevented,undefined);
+  assert.deepEqual(h.names(),before);assert.equal(h.store.size,0);
+  assert.equal(h.navEvents.touchstart.options.passive,true);
+  assert.match(fs.readFileSync(require("node:path").join(__dirname,"../site/style.css"),"utf8"),/#navigation\{[^}]*overflow-x:auto[^}]*touch-action:auto/);
+});
+test("ordinary swipes from a gap or tab close button cannot activate reordering",()=>{
+  const h=navHarness(),target={closest:()=>null};
+  h.touch("touchstart",50,10,{target});h.timer();
+  const move=h.touch("touchmove",10,10,{target});
+  assert.equal(move.prevented,undefined);assert.equal(h.nav.classList.contains("is-reordering"),false);
+});
+test("a deliberate 500ms touch hold permits subsequent drag, persists order, and suppresses its click",()=>{
+  const h=navHarness(),before=h.names();
+  h.touch("touchstart",50,10);h.timer();assert.equal(h.nav.classList.contains("is-reordering"),true);
+  assert.equal(h.frames.size,0,"holding alone must not move the bar");
+  const move=h.touch("touchmove",255,10);assert.equal(move.prevented,true);
+  assert.equal(h.captures(),0,"native touch events must not acquire pointer capture");
+  assert.notDeepEqual(h.names(),before);
+  const end=h.touch("touchend",255,10);assert.equal(end.prevented,true);
+  assert.deepEqual(Array.from(h.evaluate("navigationPages()")),h.names());
+  assert.equal(h.nav.classList.contains("is-reordering"),false);
+  assert.equal(h.rebuilds(),0,"no replacement after a successful reorder");
+  const click={detail:1,preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};
+  h.navEvents.click.fn(click);assert.equal(click.prevented,true);
+  // The next normal swipe is entirely native.
+  const writes=h.scrollWrites();h.touch("touchstart",250,10);assert.equal(h.touch("touchmove",110,12).prevented,undefined);h.touch("touchend",110,12);
+  assert.equal(h.scrollWrites(),writes);
+});
+test("vertical movement, pinch, coasting and cancelled touches never trigger a tab reorder",()=>{
+  for(const mode of ["vertical","pinch","coast","cancel"]){
+    const h=navHarness(),before=h.names();
+    h.touch("touchstart",50,10);
+    if(mode==="vertical")h.touch("touchmove",51,40);
+    if(mode==="pinch")h.touch("touchmove",51,10,{touches:[{identifier:1},{identifier:2}]});
+    if(mode==="coast")h.scroll(15);
+    if(mode==="cancel")h.touch("touchcancel",50,10);
+    h.timer();assert.equal(h.nav.classList.contains("is-reordering"),false,mode);
+    assert.deepEqual(h.names(),before);assert.equal(h.store.size,0);
+  }
+});
+test("a noncancelable native touchmove after hold yields to browser scrolling",()=>{
+  const h=navHarness(),before=h.names();
+  h.touch("touchstart",50,10);h.timer();
+  const e=h.touch("touchmove",250,10,{cancelable:false});
+  assert.equal(e.prevented,undefined);assert.equal(h.nav.classList.contains("is-reordering"),false);
+  assert.deepEqual(h.names(),before);assert.equal(h.store.size,0);
+});
+test("direct mouse drag and keyboard reorder remain supported",()=>{
+  const h=navHarness(),before=h.names();
+  h.pointer("pointerdown",50,10);h.pointer("pointermove",260,10);
+  assert.equal(h.nav.classList.contains("is-reordering"),true);assert.equal(h.captures(),1);
+  h.pointer("pointerup",260,10);
+  assert.notDeepEqual(h.names(),before);
+  assert.deepEqual(Array.from(h.evaluate("navigationPages()")),h.names());
+  const prev=h.names();
+  const e={target:h.getTarget(),altKey:true,key:"ArrowRight",preventDefault(){this.prevented=true;}};
+  h.navEvents.keydown.fn(e);
+  assert.equal(e.prevented,true);assert.notDeepEqual(h.names(),prev);
+});
+test("refresh and tab selection retain existing navigation DOM and native scroll position",()=>{
+  const h=navHarness(),before=h.items(),names=h.names();
+  h.scroll(125);
+  h.evaluate("renderNav();page='Research';renderNav()");
+  assert.equal(h.items(),before);assert.deepEqual(h.names(),names);assert.equal(h.rebuilds(),0);assert.equal(h.scrollWrites(),0);
+  assert.equal(h.nav.scrollLeft,125);
+  const active=h.items().find(item=>item.dataset.page==="Research");
+  assert.equal(active.classList.contains("active"),true);assert.equal(active.querySelector().attrs["aria-current"],"page");
+});

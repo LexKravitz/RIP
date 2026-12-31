@@ -496,11 +496,22 @@ function navItemNames(nav){return navItems(nav).map(item=>item.dataset.page);}
 function renderNav(){
   const nav=$("navigation"),left=nav.scrollLeft;
   if(nav.classList.contains("is-reordering"))return;
+  const names=navigationPages(),existing=navItems(nav);
+  // Feed loading, filtering and caching should not tear down the scroller
+  // while a user is dragging or coasting through the tabs.
+  if(existing.length===names.length&&existing.every((item,i)=>item.dataset.page===names[i])){
+    for(const item of existing){
+      const selected=item.dataset.page===page,button=item.querySelector(".nav-btn");
+      item.classList.toggle("active",selected);
+      if(selected)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
+    }
+    return;
+  }
   nav.replaceChildren();
-  for(const name of navigationPages()){
+  for(const name of names){
     const item=el("div","nav-item"+(page===name?" active":""));item.dataset.page=name;
     const b=el("button","nav-btn",DISPLAY[name]||name);b.type="button";
-    b.title="Drag to reorder (hold then drag on touch)";
+    b.title="Drag to reorder (hold for half a second, then drag on touch)";
     b.setAttribute("aria-description","Alt plus left or right arrow moves this tab.");
     if(page===name)b.setAttribute("aria-current","page");
     b.addEventListener("click",()=>showPage(name));item.append(b);
@@ -520,63 +531,112 @@ function moveNavItem(nav,item,index){
 }
 function wireNavigationReordering(nav){
   let pending=null,suppressClick=false;
+  // Normal touch scrolling belongs to the browser, including momentum and
+  // gestures starting on the close button or the gaps between tabs.
+  // A long press is the only way to opt into touch reordering.
+  const HOLD_MS=500,MOVE_TOLERANCE=8;
   function moveAtX(){
-    if(!pending||pending.mode!=="drag")return;
+    if(!pending||pending.mode!=="drag"||!pending.moved)return;
     const others=navItems(nav).filter(item=>item!==pending.item);
     const index=others.filter(item=>{const r=item.getBoundingClientRect();return pending.x>r.left+r.width/2;}).length;
     moveNavItem(nav,pending.item,index);
   }
   function autoScroll(){
-    if(!pending||pending.mode!=="drag")return;
+    if(!pending||pending.mode!=="drag"||!pending.moved)return;
     const bounds=nav.getBoundingClientRect();
     const delta=pending.x<bounds.left+28?-8:pending.x>bounds.right-28?8:0;
     if(delta){nav.scrollLeft+=delta;moveAtX();}
     pending.frame=requestAnimationFrame(autoScroll);
   }
-  function activate(mode){
-    if(!pending||pending.mode!=="pending")return;
-    clearTimeout(pending.timer);pending.mode=mode;
-    nav.setPointerCapture(pending.id);
-    if(mode==="drag"){
-      nav.classList.add("is-reordering");pending.item.classList.add("dragging");
-      pending.frame=requestAnimationFrame(autoScroll);
+  function begin(button,kind,id,x,y){
+    pending={kind,id,item:button.closest(".nav-item"),startX:x,startY:y,x,left:nav.scrollLeft,mode:"pending",moved:false,timer:0,frame:0};
+    if(kind==="touch"){
+      const current=pending;
+      pending.timer=setTimeout(()=>{if(pending===current)activate();},HOLD_MS);
     }
   }
-  function finish(event){
-    if(!pending||event.pointerId!==pending.id)return;
+  function activate(){
+    if(!pending||pending.mode!=="pending")return;
+    clearTimeout(pending.timer);pending.mode="drag";
+    // Touch Events stay attached to their original target. Capturing a
+    // touch pointer would compete with Firefox/Chrome's native scrolling.
+    if(pending.kind==="pointer")try{nav.setPointerCapture(pending.id);}catch{}
+    nav.classList.add("is-reordering");pending.item.classList.add("dragging");
+  }
+  function dragTo(x){
+    if(!pending||pending.mode!=="drag")return;
+    pending.x=x;
+    if(!pending.moved&&Math.abs(x-pending.startX)<4)return;
+    if(!pending.moved){pending.moved=true;pending.frame=requestAnimationFrame(autoScroll);}
+    moveAtX();
+  }
+  function finish(commit){
+    if(!pending)return;
     const current=pending;pending=null;
     clearTimeout(current.timer);cancelAnimationFrame(current.frame);
-    if(nav.hasPointerCapture(current.id))nav.releasePointerCapture(current.id);
-    if(current.mode==="drag"){
-      current.item.classList.remove("dragging");nav.classList.remove("is-reordering");
-      if(event.type==="pointerup"){reorderVisibleTabs(pref,navItemNames(nav));writePrefs();}
-      renderNav();
-      navItems(nav).find(item=>item.dataset.page===current.item.dataset.page)?.querySelector(".nav-btn")?.focus({preventScroll:true});
-    }
-    if(current.mode!=="pending")suppressClick=true;
+    if(current.kind==="pointer"&&nav.hasPointerCapture(current.id))nav.releasePointerCapture(current.id);
+    if(current.mode!=="drag")return;
+    suppressClick=true;
+    current.item.classList.remove("dragging");nav.classList.remove("is-reordering");
+    if(commit&&current.moved&&reorderVisibleTabs(pref,navItemNames(nav)))writePrefs();
+    renderNav();
+    // Don't move the browser's focus or scroll position after a touch drag.
+    if(current.kind==="pointer")navItems(nav).find(item=>item.dataset.page===current.item.dataset.page)?.querySelector(".nav-btn")?.focus({preventScroll:true});
   }
+  // Mouse/pen retain the direct desktop click-and-drag interaction.
   nav.addEventListener("pointerdown",event=>{
+    if(event.pointerType==="touch")return;
     suppressClick=false;
     const button=event.target.closest(".nav-btn");
     if(!button||!event.isPrimary||event.button!==0||pending)return;
-    const touch=event.pointerType==="touch";
-    pending={id:event.pointerId,item:button.closest(".nav-item"),startX:event.clientX,startY:event.clientY,x:event.clientX,left:nav.scrollLeft,touch,mode:"pending",timer:0,frame:0};
-    if(touch)pending.timer=setTimeout(()=>activate("drag"),350);
+    begin(button,"pointer",event.pointerId,event.clientX,event.clientY);
   });
   window.addEventListener("pointermove",event=>{
-    if(!pending||event.pointerId!==pending.id)return;
-    pending.x=event.clientX;
-    if(pending.mode==="pending"&&Math.abs(event.clientX-pending.startX)>7){
-      activate(pending.touch?"scroll":"drag");
-    }else if(pending.mode==="pending"&&pending.touch&&Math.abs(event.clientY-pending.startY)>8){
-      clearTimeout(pending.timer);
-    }
-    if(pending.mode==="scroll"){event.preventDefault();nav.scrollLeft=pending.left+pending.startX-event.clientX;}
-    if(pending.mode==="drag"){event.preventDefault();moveAtX();}
+    if(pending?.kind!=="pointer"||event.pointerId!==pending.id)return;
+    if(pending.mode==="pending"&&Math.abs(event.clientX-pending.startX)>7)activate();
+    if(pending.mode==="drag"){if(event.cancelable)event.preventDefault();dragTo(event.clientX);}
   },{passive:false});
-  for(const event of ["pointerup","pointercancel"])window.addEventListener(event,finish);
-  nav.addEventListener("lostpointercapture",finish);
-  nav.addEventListener("contextmenu",event=>{if(event.target.closest(".nav-btn")&&pending?.touch)event.preventDefault();});
+  for(const type of ["pointerup","pointercancel"])window.addEventListener(type,event=>{
+    if(pending?.kind==="pointer"&&event.pointerId===pending.id)finish(type==="pointerup");
+  });
+  nav.addEventListener("lostpointercapture",event=>{
+    if(event.target===nav&&pending?.kind==="pointer"&&event.pointerId===pending.id)finish(false);
+  });
+  nav.addEventListener("touchstart",event=>{
+    suppressClick=false;
+    if(event.touches.length!==1){if(pending?.kind==="touch")finish(false);return;}
+    const button=event.target.closest(".nav-btn");
+    if(!button||pending)return;
+    const finger=event.changedTouches[0];
+    if(finger)begin(button,"touch",finger.identifier,finger.clientX,finger.clientY);
+  },{passive:true});
+  nav.addEventListener("touchmove",event=>{
+    if(pending?.kind!=="touch")return;
+    if(event.touches.length!==1){finish(false);return;}
+    const finger=Array.from(event.changedTouches).find(t=>t.identifier===pending.id);
+    if(!finger)return;
+    if(pending.mode==="pending"){
+      // A swipe (in either direction) before the hold timer expires is
+      // native scrolling. Never preventDefault or assign scrollLeft here.
+      if(Math.hypot(finger.clientX-pending.startX,finger.clientY-pending.startY)>MOVE_TOLERANCE)finish(false);
+      return;
+    }
+    // If the browser already claimed the sequence for scrolling, yield.
+    // Otherwise a deliberate stationary hold can now move the tabs.
+    if(!event.cancelable){finish(false);return;}
+    event.preventDefault();dragTo(finger.clientX);
+  },{passive:false});
+  nav.addEventListener("touchend",event=>{
+    if(pending?.kind!=="touch"||!Array.from(event.changedTouches).some(t=>t.identifier===pending.id))return;
+    if(pending.mode==="drag"&&event.cancelable)event.preventDefault();
+    finish(true);
+  },{passive:false});
+  nav.addEventListener("touchcancel",()=>{if(pending?.kind==="touch")finish(false);},{passive:true});
+  nav.addEventListener("scroll",()=>{
+    // Tapping a coasting bar should stop its momentum, not start a reorder.
+    if(pending?.kind==="touch"&&pending.mode==="pending"&&Math.abs(nav.scrollLeft-pending.left)>2)finish(false);
+  },{passive:true});
+  nav.addEventListener("contextmenu",event=>{if(event.target.closest(".nav-btn")&&pending?.kind==="touch")event.preventDefault();});
   nav.addEventListener("click",event=>{
     if(suppressClick&&event.detail!==0){suppressClick=false;event.preventDefault();event.stopImmediatePropagation();}
   },true);

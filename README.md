@@ -8,9 +8,9 @@ No account. No ads. No personalized news ranking.
 
 ## How to use it
 
-- Open **Latest** for the newest headlines, or choose a topic you care about.
+- Open **Latest** for a single timeline of news from your enabled topics and My keywords tab, plus papers matching your research interests when Research is enabled. Everything is sorted by publication date, newest first, with duplicates removed. Saved is a separate reading list.
 - Tap a headline to read the available text-only article, without common caption, newsletter, topic-tag and related-story clutter. Open the original article on its original website whenever you want.
-- Use **Research** to discover and search open-access scientific papers. The shared research index is cached on your device; use its refresh arrow to download the latest snapshot.
+- Use **Research** to discover and search open-access scientific papers. The shared research index is cached on your device; use its refresh arrow (or the Latest refresh arrow) to download the latest snapshot.
 - Save interesting stories for later. Swipe left or tap × to permanently dismiss a story or paper on this device; Undo reverses an accidental dismissal.
 - Drag tabs to rearrange them, or tap × to hide them.
 - Open **Settings** to choose topics, add keywords, customize research interests, and switch publishers on or off.

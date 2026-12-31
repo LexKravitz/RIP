@@ -11,16 +11,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Untracked News">
-  <link rel="manifest" href="manifest.webmanifest?v=20">
+  <link rel="manifest" href="manifest.webmanifest?v=21">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png">
   <title>Untracked News</title>
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <header class="topbar">
   <div class="top-inner">
-    <div class="brand-group"><a class="brand" href="./" aria-label="Untracked News home"><img class="mark" src="icons/untracked-192.png" alt=""><span>Untracked News</span></a><a class="brand-version" href="https://github.com/LexKravitz/UntrackedNews" aria-label="Untracked News version 20 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v20 · GitHub ↗</a></div>
+    <div class="brand-group"><a class="brand" href="./" aria-label="Untracked News home"><img class="mark" src="icons/untracked-192.png" alt=""><span>Untracked News</span></a><a class="brand-version" href="https://github.com/LexKravitz/UntrackedNews" aria-label="Untracked News version 21 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v21 · GitHub ↗</a></div>
     <div class="top-actions">
       <button class="privacy" id="about" aria-label="Privacy and sources"><span class="green-dot"></span><span>No tracking</span></button>
       <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
@@ -52,7 +52,7 @@
   <div class="dialog-head"><div><h2>Make it your own</h2><p>Everything here is stored only on this device.</p></div><button id="closeSettings" class="icon-btn" aria-label="Close settings">×</button></div>
   <div class="dialog-scroll">
     <button id="installApp" class="install-shortcut" type="button"><span class="install-shortcut-icon" aria-hidden="true">↓</span><span><strong>Install shortcut</strong><small>Add Untracked News to your phone's home screen</small></span><span aria-hidden="true" class="shortcut-chevron">›</span></button>
-    <h3>News topics</h3><p class="hint" id="newsOrderHint">Choose which topic tabs to show. Drag to reorder. Latest always shows chronological news from enabled publishers.</p>
+    <h3>News topics</h3><p class="hint" id="newsOrderHint">Choose which topic tabs to show. Drag to reorder. Latest combines your enabled tabs by publication date.</p>
     <div id="weights" class="weights"></div>
     <h3>Other tabs</h3><div id="utilityTabs" class="utility-tabs" aria-label="Show or hide other tabs"></div>
     <h3>Keyword filters</h3>
@@ -125,8 +125,8 @@
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=20"></script>
-<script src="install.js?v=20"></script>
+<script src="app.js?v=21"></script>
+<script src="install.js?v=21"></script>
 </body>
 </html>
 

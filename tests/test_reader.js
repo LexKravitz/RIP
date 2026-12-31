@@ -90,13 +90,39 @@ test("legacy and malformed topic order is repaired without losing any topic",()=
     const p=readPrefs();p.topicOrder.slice(0,2).join("|")==="AI|DIY"&&p.topicOrder.length===TOPICS.length&&TOPICS.every(t=>p.topicOrder.includes(t))`),true);
   assert.equal(run('readPrefs().topicOrder.join("|")===TOPICS.join("|")'),true);
 });
-test("hidden topic tabs don't alter chronological Latest, while explicit excludes still work",()=>{
+test("Latest combines visible topic and keyword tabs, while explicit excludes still work",()=>{
   assert.equal(run(`for(const t of TOPICS) pref.weights[t]=0;
     pref.weights.Neuroscience=4;pref.keywords="dopamine";
     const base={publishedAt:"2026-12-30",summary:"",source:"X",title:"News"};
     data.articles=[{...base,id:"a",topics:["Science"]},{...base,id:"b",topics:["Science","Neuroscience"]},{...base,id:"c",topics:["AI"],title:"dopamine"}];
     const latest=filtered().length;page="Neuroscience";const neuroscience=filtered().map(a=>a.id).join("|");
-    page="Latest";pref.ignored="dopamine";latest===3&&neuroscience==="b"&&filtered().length===2`),true);
+    page="Latest";pref.ignored="dopamine";latest===2&&neuroscience==="b"&&filtered().map(a=>a.id).join("|")==="b"`),true);
+});
+test("Latest mixes enabled news, keyword matches and matching papers by date, once each",()=>{
+  assert.equal(run(`for(const t of TOPICS)pref.weights[t]=0;
+    pref.weights.Science=1;pref.weights.Neuroscience=1;pref.keywords="robotics";
+    pref.researchInterests=[{name:"Dopamine",keywords:"dopamine"},{name:"Feeding",keywords:"feeding"}];
+    const n={summary:"",source:"X",title:"News"};
+    const a={...n,id:"a",topics:["Science","Neuroscience"],publishedAt:"2026-12-30"};
+    const b={...n,id:"b",title:"robotics",topics:["AI"],publishedAt:"2026-12-28"};
+    const c={...n,id:"c",topics:["AI"],publishedAt:"2026-12-31"};
+    const hidden={...n,id:"hidden",topics:["Science"],publishedAt:"2026-12-31"};
+    const disabled={...n,id:"disabled",source:"Blocked",topics:["Science"],publishedAt:"2026-12-31"};
+    data.articles=[a,b,c,a,hidden,disabled];pref.hidden=["hidden","dismissed"];pref.disabled=["Blocked"];
+    const p={authors:"",journal:"Journal",summary:"",terms:[],citedBy:0};
+    research.papers=[{...p,id:"new-paper",title:"Feeding",publishedAt:"2026-12-31"},{...p,id:"old-paper",title:"Dopamine",publishedAt:"2026-12-29",citedBy:9999},{...p,id:"unrelated",title:"Volcano",publishedAt:"2026-12-31"},{...p,id:"dismissed",title:"Feeding",publishedAt:"2026-12-31"}];
+    pref.saved={saved:{...n,id:"saved",topics:["Science"],publishedAt:"2026-12-31"}};
+    researchTheme="Intersection";researchSort="cited";
+    const ids=()=>latestItems().map(x=>x.article.id).join("|");
+    const mixed=ids()==="new-paper|a|old-paper|b";
+    pref.hiddenTabs=["Research","My keywords"];const onlyNews=ids()==="a";
+    pref.hiddenTabs=[];pref.researchInterests=[];const broad=ids()==="new-paper|unrelated|a|old-paper|b";
+    query="feeding";mixed&&onlyNews&&broad&&ids()==="new-paper"`),true);
+});
+test("Latest refresh updates both shared snapshots only when Research is visible",async()=>{
+  const result=run(`const calls=[];load=async()=>calls.push("news");loadResearch=async(force)=>calls.push(force?"research refresh":"research cached");
+    (async()=>{await ensurePageResearch();await refreshCurrentPage();pref.hiddenTabs=["Research"];await ensurePageResearch();await refreshCurrentPage();return calls.join("|");})()`);
+  assert.equal(await result,"research cached|news|research refresh|news");
 });
 test("legacy preferences remove For you, restore Latest, and retain topic order and hidden topics",()=>{
   assert.equal(run(`localStorage.setItem(KEY,JSON.stringify({tabOrder:["For you","DIY","Latest","Research","Science"],topicOrder:["DIY","Science"],weights:{Science:0,DIY:3},hiddenTabs:["Latest","Research"],keywords:"dopamine"}));
@@ -149,7 +175,7 @@ test("settings topic reordering keeps utility tabs in their directly arranged sl
 
 
 test("dismissals persist past 1500 IDs, and hide papers, news and saved copies",()=>{
-  assert.equal(run(`const a={id:"news-one",title:"News",summary:"",source:"X",topics:[],url:"https://example.com/story",publishedAt:"2026-12-31"};
+  assert.equal(run(`const a={id:"news-one",title:"News",summary:"",source:"X",topics:["Science"],url:"https://example.com/story",publishedAt:"2026-12-31"};
     const p=normalizePaper({id:"paper-pmc123",pmcid:"PMC123",title:"Paper",publishedAt:"2026-12-31"});
     data.articles=[a];research.papers=[p];researchTheme="All papers";
     pref.hidden=Array.from({length:1700},(_,i)=>"old-"+i);

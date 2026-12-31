@@ -219,30 +219,41 @@ button:disabled{cursor:wait;opacity:.6}
 @media(max-width:370px){.brand{font-size:17px;gap:6px}.top-actions{gap:4px}.mark{width:30px;height:30px}}
 
 .preview-setup{margin:20px 0 12px;color:var(--muted);font-size:13px}.preview-setup summary{cursor:pointer;margin-bottom:8px;font-weight:600;color:var(--ink)}
-.preview-dialog{max-width:min(94vw,720px);background:var(--preview-bg);border-color:var(--preview-line);max-height:88dvh}
-.preview-dialog .dialog-head,.preview-dialog .dialog-foot{border-color:var(--preview-line)}
+.preview-dialog{max-width:min(94vw,720px);background:var(--preview-bg);border-color:var(--preview-line);max-height:92dvh;overflow:hidden}
+.preview-dialog .dialog-head{border-color:var(--preview-line)}
 .preview-dialog .icon-btn{background:var(--preview-notice);border-color:var(--preview-line)}
-.preview-head h2{font-size:24px;line-height:1.28;margin:8px 0;overflow-wrap:anywhere}
-.preview-head>div{min-width:0}.preview-head .icon-btn{flex:none}
-.preview-scroll{padding-top:17px;min-height:0;flex:1}
-.preview-scroll .preview-status{color:var(--muted);font-size:12px;margin:0 0 18px}
+/* One compact, fixed toolbar. All article metadata scrolls with the text,
+   so even a very long scientific title cannot crowd out the reading area. */
+.preview-tools{flex:none;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:9px 16px}
+.preview-tools .icon-btn{flex:none;width:44px;height:44px}
+.preview-actions{display:flex;align-items:stretch;gap:8px;min-width:0}
+.preview-full{text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;font-size:14px;padding:9px 14px}
+.preview-scroll{padding:14px 22px 22px;min-height:0;flex:1 1 auto}
+.preview-article-head{margin:0 0 12px}
+.preview-article-head h2{font-size:20px;font-weight:650;line-height:1.3;letter-spacing:-.25px;margin:5px 0 7px;overflow-wrap:anywhere}
+.preview-article-head p{font-size:12px;line-height:1.45;margin:0;color:var(--muted);overflow-wrap:anywhere}
+.preview-scroll .preview-status{color:var(--muted);font-size:12px;margin:0 0 12px}
 .preview-scroll .preview-loaded{font-size:13px;font-weight:600;color:var(--preview-notice-ink)}
-.preview-scroll .preview-unavailable{font-size:13px;color:var(--preview-notice-ink);line-height:1.5;background:var(--preview-notice);border:1px solid var(--preview-line);border-radius:8px;padding:12px 14px}
+.preview-scroll .preview-unavailable{font-size:13px;color:var(--preview-notice-ink);line-height:1.5;background:var(--preview-notice);border:1px solid var(--preview-line);border-radius:8px;padding:10px 12px}
 .preview-body p{font-size:16px;line-height:1.7;margin:0 0 1em;overflow-wrap:anywhere}
-.preview-full{text-decoration:none;display:inline-block;text-align:center}
-.preview-foot{align-items:center;gap:10px}
-.preview-actions{display:flex;align-items:stretch;gap:8px}
-.copy-link-btn{width:44px;height:auto;min-height:44px;flex:none;position:relative}
+.copy-link-btn{width:44px;height:44px;min-height:44px;flex:none;position:relative}
 .copy-symbol{position:relative;display:block;width:20px;height:20px}
 .copy-symbol::before,.copy-symbol::after{content:"";position:absolute;width:12px;height:14px;border:1.7px solid currentColor;border-radius:3px}
 .copy-symbol::before{left:2px;top:2px}
 .copy-symbol::after{left:6px;top:6px;background:var(--preview-notice)}
 .copy-link-btn.is-copied .copy-symbol::before{content:"✓";border:0;inset:0;width:20px;height:20px;line-height:20px;font-weight:700}
 .copy-link-btn.is-copied .copy-symbol::after{display:none}
-.copy-feedback{font-size:12px;color:var(--preview-notice-ink);margin-right:auto}
+.copy-feedback{font-size:12px;color:var(--preview-notice-ink);flex-basis:100%}
 .copy-feedback:empty{display:none}
 #previewAuthor:empty{display:none}
-@media(max-width:680px){.preview-dialog{max-width:94vw;max-height:88dvh}.preview-head h2{font-size:21px}.preview-body p{font-size:16px}.preview-foot{flex-wrap:wrap}.preview-actions{width:100%}.preview-full{flex:1}.copy-feedback{flex-basis:100%}}
+@media(max-width:680px){
+  .preview-dialog{max-width:96vw;max-height:94dvh}
+  .preview-tools{padding:7px 12px;gap:6px 8px}
+  .preview-actions{flex:1}
+  .preview-full{flex:1;padding:8px 10px}
+  .preview-scroll{padding:12px 16px 18px}
+  .preview-article-head h2{font-size:18px}
+}
 
 .clipboard-fallback{position:fixed;left:-9999px;top:0;opacity:0}
 

@@ -517,11 +517,12 @@ async function openPreview(a){
   resetPreviewCopy();
   const summary=typeof a.summary==="string"?a.summary.trim():"";
   previewParagraphs(body,[summary||"No publisher-provided excerpt is available."]);
-  $("previewScroll").scrollTop=0;
   const useWorker=pref.previewEnabled&&pref.previewWorker;
   status.className="preview-status";
   status.textContent=useWorker?"Loading text preview…":summary?"Publisher-provided excerpt":"No text preview available";
   if(!dialog.open)dialog.showModal();
+  // A closed dialog is not laid out, so reset scroll after opening it.
+  $("previewScroll").scrollTop=0;
   if(!useWorker)return;
   const cached=cachedPreview(key);
   if(cached){renderLoadedPreview(cached);return;}

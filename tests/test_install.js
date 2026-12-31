@@ -14,6 +14,17 @@ test("manifest gives a standalone app with local icon files and project-relative
   const apple=fs.readFileSync(path.join(site,"icons/untracked-touch.png"));
   assert.equal(apple.readUInt32BE(16),180);assert.equal(apple.readUInt32BE(20),180);
 });
+test("text reader keeps controls pinned but scrolls the complete title, byline and article together",()=>{
+  const html=read("index.html"),css=read("style.css");
+  const modal=html.slice(html.indexOf('<dialog id="previewDialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="previewDialog"')));
+  const scroll=modal.indexOf('id="previewScroll"'),title=modal.indexOf('id="previewTitle"');
+  assert.ok(scroll>0&&title>scroll);
+  for(const id of ["previewSource","previewAuthor","previewBody","previewStatus"])assert.ok(modal.indexOf('id="'+id+'"')>scroll,id);
+  for(const id of ["closePreview","previewFull","previewCopy"])assert.ok(modal.indexOf('id="'+id+'"')<scroll,id);
+  assert.ok(!modal.includes("preview-foot"));
+  assert.match(css,/\.preview-scroll\{[^}]*min-height:0;flex:1 1 auto/);
+  assert.match(css,/\.preview-tools \.(?:icon-btn)\{[^}]*width:44px;height:44px/);
+});
 function worker(){
   const handlers={},stored=new Map();
   const cache={match:async key=>stored.get(key),put:async(key,value)=>{stored.set(key,value);},addAll:async()=>{}};
@@ -44,7 +55,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=24","style.css?v=24","install.js?v=24"]){
+  for(const asset of ["app.js?v=25","style.css?v=25","install.js?v=25"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });

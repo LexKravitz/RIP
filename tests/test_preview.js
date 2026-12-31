@@ -225,6 +225,12 @@ test("opening headline uses local excerpt without Worker",async()=>{
   assert.equal(c.nodes.get("previewBody").children[0].textContent,article.summary);
   assert.equal(c.nodes.get("previewFull").href,article.url);
 });
+test("new article resets reading position after showing the dialog",async()=>{
+  const c=appContext(()=>{throw Error("must not fetch");});
+  c.run('pref.previewEnabled=false;$("previewDialog").showModal=function(){this.open=true;$("previewScroll").scrollTop=250}');
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(c.nodes.get("previewScroll").scrollTop,0);
+});
 test("configured preview uses credential-free POST and renders plain text only",async()=>{
   let requested=false;
   const c=appContext(async(url,opts)=>{

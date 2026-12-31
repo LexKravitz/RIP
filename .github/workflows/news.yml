@@ -34,7 +34,9 @@ jobs:
       - name: Test feed collector
         run: |
           python3 -m unittest discover -s tests -v
-          node --test tests/test_reader.js
+          node --test tests/test_reader.js tests/test_install.js
+          node --check site/install.js
+          node --check site/sw.js
           node --check site/app.js
       - name: Collect public news
         run: python3 scripts/update_feed.py

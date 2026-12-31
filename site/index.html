@@ -5,10 +5,17 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="A personal news reader for public, free-to-read stories. No tracking.">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="NewsReader">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <title>NewsReader</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="topbar">
@@ -53,6 +60,8 @@
     <div id="sources" class="sources"></div>
     <h3>Appearance</h3>
     <label for="theme">Theme</label><select id="theme" class="field"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    <h3>Install on your phone</h3>
+    <button id="installApp" class="text-btn" type="button">Add NewsReader to your home screen</button>
     <div class="reset-row"><button id="reset" class="text-btn danger">Reset local preferences and saved stories</button></div>
   </div>
   <div class="dialog-foot"><button class="primary" id="saveSettings">Done</button></div>
@@ -74,7 +83,24 @@
     <p><a href="https://github.com/LexKravitz/NewsReader" target="_blank" rel="noopener noreferrer">View the open-source code ↗</a></p>
   </div>
 </dialog>
+<dialog id="installDialog" class="dialog" aria-labelledby="installTitle">
+  <div class="dialog-head">
+    <div class="install-brand"><img src="icons/icon-192.png" width="56" height="56" alt=""><div><h2 id="installTitle">Install NewsReader</h2><p>Free · No account</p></div></div>
+    <button id="closeInstall" class="icon-btn" aria-label="Close installation instructions">×</button>
+  </div>
+  <div class="dialog-scroll">
+    <p id="installStatus" class="install-status"></p>
+    <button id="installPrompt" class="primary install-primary" type="button" hidden>Install app</button>
+    <div id="installInstructions">
+      <h3>Android (Chrome)</h3><ol><li>Tap the ⋮ browser menu.</li><li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li><li>Confirm the installation.</li></ol>
+      <h3>iPhone (Safari)</h3><ol><li>Tap <strong>Share</strong> (or the menu, then Share).</li><li>Select <strong>Add to Home Screen</strong>.</li><li>Turn on <strong>Open as Web App</strong> if shown, then tap Add.</li></ol>
+      <p class="hint">If you're viewing this link inside another app, open it in Chrome or Safari first.</p>
+    </div>
+  </div>
+  <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
+</dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
+<script src="install.js?v=4"></script>
 </body>
 </html>

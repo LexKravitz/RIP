@@ -180,3 +180,12 @@ button:disabled{cursor:wait;opacity:.6}
 .interest-actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0}
 .interest-actions button{min-height:36px}
 .interest-actions button:disabled{opacity:.45;cursor:default}
+
+.install-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.install-brand img{flex-shrink:0;border-radius:13px;border:1px solid var(--line)}
+.install-brand h2{font-size:21px;margin-bottom:4px}
+.install-status{margin:16px 0!important;color:var(--muted)}
+.install-primary{width:100%;margin:4px 0 12px}
+#installInstructions ol{margin:8px 0 15px;padding-left:22px;color:var(--muted);font-size:14px}
+#installInstructions li{margin:5px 0}
+#installInstructions strong{color:var(--ink)}

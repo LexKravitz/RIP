@@ -1,0 +1,68 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const site=path.join(__dirname,"../site"),read=name=>fs.readFileSync(path.join(site,name),"utf8");
+test("manifest gives a standalone app with local icon files and project-relative scope",()=>{
+  const m=JSON.parse(read("manifest.webmanifest"));
+  assert.equal(m.display,"standalone");assert.equal(m.start_url,"./");assert.equal(m.scope,"./");assert.equal(m.id,"./");
+  for(const n of [192,512]){
+    const icon=m.icons.find(i=>i.sizes===n+"x"+n);
+    assert.ok(icon);const png=fs.readFileSync(path.join(site,icon.src));
+    assert.equal(png.readUInt32BE(16),n);assert.equal(png.readUInt32BE(20),n);
+  }
+  assert.ok(m.icons.some(i=>i.purpose.includes("maskable")));
+  assert.match(read("index.html"),/rel="apple-touch-icon"/);
+  const apple=fs.readFileSync(path.join(site,"icons/apple-touch-icon.png"));
+  assert.equal(apple.readUInt32BE(16),180);assert.equal(apple.readUInt32BE(20),180);
+});
+function worker(){
+  const handlers={},stored=new Map();
+  const cache={match:async key=>stored.get(key),put:async(key,value)=>{stored.set(key,value);},addAll:async()=>{}};
+  let network=async()=>new Response("feed");
+  const scope="https://example.test/NewsReader/";
+  const ctx={URL,Request,Response,fetch:(request)=>network(request),caches:{open:async()=>cache,match:async key=>stored.get(key)},
+    self:{registration:{scope},addEventListener:(name,fn)=>{handlers[name]=fn;}}};
+  vm.runInNewContext(read("sw.js"),ctx);
+  function request(url,mode="cors",method="GET"){let result;handlers.fetch({request:{url,mode,method},respondWith:p=>{result=p;}});return result;}
+  return{request,stored,setNetwork:n=>network=n};
+}
+test("service worker does not intercept unrelated projects, publishers, or nonpublic query URLs",()=>{
+  const w=worker();
+  assert.equal(w.request("https://publisher.test/article","navigate"),undefined);
+  assert.equal(w.request("https://example.test/OtherApp/","navigate"),undefined);
+  assert.equal(w.request("https://example.test/NewsReader/feed.json?private=1"),undefined);
+  assert.equal(w.request("https://example.test/NewsReader/feed.json","cors","POST"),undefined);
+});
+test("shared snapshots use network first and a cached copy offline",async()=>{
+  const w=worker(),url="https://example.test/NewsReader/feed.json";
+  assert.equal(await (await w.request(url)).text(),"feed");
+  w.setNetwork(async()=>{throw new Error("offline");});
+  assert.equal(await (await w.request(url)).text(),"feed");
+});
+test("versioned app shell falls back locally for install link navigation",async()=>{
+  const w=worker(),home="https://example.test/NewsReader/";
+  w.stored.set(home,new Response("shell"));
+  w.setNetwork(async()=>{throw new Error("offline");});
+  assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
+  for(const asset of ["app.js?v=4","style.css?v=4","install.js?v=4"]){
+    assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
+  }
+});
+function installUI(search){
+  const listeners={},nodes={};
+  const element=()=>({hidden:false,open:false,textContent:"",handlers:{},addEventListener(event,fn){this.handlers[event]=fn;},showModal(){this.open=true;},close(){this.open=false;}});
+  const context={document:{getElementById:id=>nodes[id]??=element()},window:{matchMedia:()=>({matches:false}),navigator:{},addEventListener:(name,fn)=>listeners[name]=fn},navigator:{},location:{search},URLSearchParams};
+  vm.runInNewContext(read("install.js"),context);
+  return{listeners,nodes};
+}
+test("install link displays manual instructions and only requests native install on a tap",async()=>{
+  const {listeners,nodes}=installUI("?install=1");
+  assert.equal(nodes.installDialog.open,true);
+  assert.equal(nodes.installPrompt.hidden,true);
+  assert.equal(nodes.installInstructions.hidden,false);
+  let prompted=false,prevented=false;
+  listeners.beforeinstallprompt({preventDefault(){prevented=true;},prompt(){prompted=true;},userChoice:Promise.resolve({outcome:"accepted"})});
+  assert.equal(prevented,true);assert.equal(prompted,false);assert.equal(nodes.installPrompt.hidden,false);
+  await nodes.installPrompt.handlers.click();
+  assert.equal(prompted,true);assert.equal(nodes.installPrompt.hidden,true);
+  assert.match(nodes.installStatus.textContent,/already installed/);
+});

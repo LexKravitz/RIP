@@ -10,6 +10,10 @@ A personal, privacy-first news reader. No account, ads, analytics, cookies, thir
 - Sources and collection can be audited in `sources.json` and `scripts/update_feed.py`. Source errors are visible in the app. A last-good cache retains recent stories during outages.
 - GitHub Pages is public by design. No personal preferences or reading history are committed into this repository.
 
+## Install on a phone
+
+Open https://lexkravitz.github.io/NewsReader/?install=1 for installation instructions. Compatible browsers can show a native install prompt; iPhone users can use Safari's Add to Home Screen. The manifest and original app icons provide a standalone web app. A scoped service worker caches only public app assets and previously downloaded feed snapshots for offline access; no personal preferences are uploaded. Opening publisher articles still requires a connection.
+
 ## Deploy
 
 In the repository settings, choose **Pages → Build and deployment → Source → GitHub Actions**. Then run the **Refresh and publish NewsReader** workflow (or push to main). It updates at roughly hourly intervals, subject to GitHub Actions scheduling and inactivity policies.

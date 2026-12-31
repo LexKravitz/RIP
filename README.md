@@ -9,7 +9,7 @@ No account. No ads. No personalized news ranking.
 ## How to use it
 
 - Open **Latest** for the newest headlines, or choose a topic you care about.
-- Tap a headline to see a text-only preview. Open the full article on its original website whenever you want.
+- Tap a headline to read the available text-only article, without common caption and newsletter clutter. Open the original article on its original website whenever you want.
 - Use **Research** to discover and search open-access scientific papers.
 - Save interesting stories for later.
 - Drag tabs to rearrange them, or tap × to hide them.

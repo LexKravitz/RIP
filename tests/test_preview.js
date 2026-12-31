@@ -186,7 +186,7 @@ test("successful preview reports extracted text and clearly marks truncated exce
     const c=appContext(async()=>({ok:true,json:async()=>({ok:true,paragraphs:["Extracted article text"],truncated})}));
     await c.run("openPreview("+JSON.stringify(article)+")");
     assert.equal(c.nodes.get("previewStatus").className,"preview-status preview-loaded");
-    assert.equal(c.nodes.get("previewStatus").textContent,truncated?"✓ Article text loaded · Excerpt":"✓ Article text loaded · Text-only preview");
+    assert.equal(c.nodes.get("previewStatus").textContent,truncated?"✓ Article text loaded · Excerpt":"✓ Article text loaded · Full available text");
   }
 });
 
@@ -210,4 +210,58 @@ test("copy failure leaves the original URL accessible and never claims success",
   assert.match(c.nodes.get("previewCopyStatus").textContent,/Couldn’t copy/);
   assert.doesNotMatch(c.nodes.get("previewCopy").className,/is-copied/);
   assert.equal(c.nodes.get("previewFull").href,article.url);
+});
+
+test("full article extraction retains long bodies, short paragraphs, and section headings",async()=>{
+  const {finishExcerpt}=await mod;
+  const paras=Array.from({length:50},(_,i)=>"Paragraph "+i+": "+("Original reporting includes details and context. ".repeat(8)));
+  const text=["Introduction",...paras.slice(0,25),"Further findings","Yes.",...paras.slice(25)];
+  const result=finishExcerpt([text],"A Reporter");
+  assert.deepEqual(result.paragraphs,text.map(p=>p.trim()));
+  assert.ok(result.paragraphs.join(" ").length>4500);
+  assert.equal(result.truncated,false);
+});
+test("captions and newsletter calls to action are removed without dropping reporting about newsletters",async()=>{
+  const {finishExcerpt,isBoilerplate,bodySelectors}=await mod;
+  const captions=["A photograph of the scene. Staff / AP hide caption","Sign up for the morning newsletter for the stories you need to start your day","Photo credit: Example","Get the latest headlines delivered to you in your inbox.", "Related stories"];
+  for(const p of captions)assert.ok(isBoilerplate(p),p);
+  const articleText=["The newspaper's newsletter grew substantially last year, as readers sought reporting on local issues. The editor spoke about new approaches to delivering the news.", "These findings matter. The article continues with additional evidence."];
+  assert.deepEqual(finishExcerpt([[captions[0],articleText[0],...captions.slice(1),articleText[1]]],"").paragraphs,articleText);
+  assert.equal(bodySelectors("https://www.npr.org/news")[0],"#storytext");
+  assert.equal(bodySelectors("https://pmc.ncbi.nlm.nih.gov/articles/PMC1234")[0],".pmc-article");
+});
+test("long article bounds and publisher snippet limits accurately mark excerpts",async()=>{
+  const {finishExcerpt}=await mod;
+  const paras=Array.from({length:800},(_,i)=>"Paragraph "+i+": "+("A useful sentence for readers. ".repeat(16)));
+  const full=finishExcerpt([paras],"");
+  assert.ok(full.paragraphs.join("\n\n").length<=120000);
+  assert.equal(full.truncated,true);
+  const bounded=finishExcerpt([paras],"",220);
+  assert.ok(bounded.paragraphs.join("\n\n").length<=220);
+  assert.equal(bounded.truncated,true);
+  assert.equal(finishExcerpt([paras],"",0),null);
+  const partial=paras.slice(0,4);partial.truncated=true;
+  assert.equal(finishExcerpt([partial],"").truncated,true);
+});
+test("frontend renders lengthy articles and cleans captions from old Worker responses",async()=>{
+  const paragraphs=Array.from({length:44},(_,i)=>"Paragraph "+i+": "+("A useful sentence for readers. ".repeat(16)));
+  const raw=["Photo of a person. AP hide caption",paragraphs[0],"Sign up for the morning newsletter for the stories you need to start your day",...paragraphs.slice(1)];
+  for(const truncated of [false,true]){
+    const c=appContext(async()=>({ok:true,json:async()=>({ok:true,paragraphs:raw,truncated})}));
+    await c.run("openPreview("+JSON.stringify(article)+")");
+    assert.deepEqual(Array.from(c.nodes.get("previewBody").children,p=>p.textContent),paragraphs.map(p=>p.trim()));
+    assert.equal(c.nodes.get("previewStatus").textContent,truncated?"✓ Article text loaded · Excerpt":"✓ Article text loaded · Full available text");
+  }
+});
+test("frontend safety cap is marked as an excerpt",async()=>{
+  const paragraphs=Array.from({length:800},(_,i)=>"Paragraph "+i+": "+("A useful sentence for readers. ".repeat(16)));
+  const c=appContext(async()=>({ok:true,json:async()=>({ok:true,paragraphs,truncated:false})}));
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(c.nodes.get("previewStatus").textContent,"✓ Article text loaded · Excerpt");
+  assert.ok(Array.from(c.nodes.get("previewBody").children,p=>p.textContent).join("\n\n").length<=120000);
+});
+test("worker reports version 2",async()=>{
+  const {handle}=await mod;
+  const result=await handle(new Request(base));
+  assert.equal((await result.json()).version,2);
 });

@@ -1,12 +1,12 @@
-// Untracked News: optional, on-demand public article excerpts. No dependencies.
+// Untracked News: optional, on-demand public text-only articles. No dependencies.
 // Deploy as a Cloudflare Worker (Free); disable Workers Logs and traces.
 const ORIGIN = "https://lexkravitz.github.io";
 const AGENT = "UntrackedNewsPreview";
-const UA = AGENT + "/1.0 (+https://github.com/LexKravitz/UntrackedNews)";
+const UA = AGENT + "/2.0 (+https://github.com/LexKravitz/UntrackedNews)";
 const DOMAINS = ["npr.org","theguardian.com","quantamagazine.org","sciencedaily.com",
   "hackaday.com","theregister.com","theregister.co.uk","eff.org","missouriindependent.com",
   "nextstl.com","ksdk.com","pmc.ncbi.nlm.nih.gov"];
-const MAX_HTML = 1500000, MAX_TEXT = 4500, MAX_ROBOTS = 128000;
+const MAX_HTML = 2500000, MAX_TEXT = 120000, MAX_BLOCKS = 750, MAX_ROBOTS = 128000;
 const gates = /(?:\bisAccessibleForFree["']?\s*[:=]\s*["']?(?:false|0)\b|class=["'][^"']*\b(?:paywall|subscription-wall|subscriber-only|premium-content)\b|id=["'](?:paywall|subscription-wall)["'])/i;
 const blockedText = /\b(?:subscribe to (?:continue|read|unlock)|sign in to (?:continue|read)|for subscribers only|available (?:only )?to subscribers|members.only content)\b/i;
 export function articleURL(raw) {
@@ -85,25 +85,67 @@ function snippetLimit(directive){
   return Math.min(MAX_TEXT,...matches);
 }
 const normalized=s=>s.replace(/\s+/g," ").trim();
+// Anchor calls to action so an article discussing newsletters is not removed.
+export function isBoilerplate(p){
+  return /(?:\b(?:hide|show|toggle) caption\s*|\benlarge this image\s*)$/i.test(p)
+    || /^(?:photo(?:graph)?|image|illustration|video) (?:credit|caption)s?\s*:/i.test(p)
+    || /^(?:sign up|subscribe|register|get updates|join (?:our|the))\b.{0,400}\b(?:newsletter|inbox|email updates|daily briefing)\b/i.test(p)
+    || /^(?:get|receive|have)\b.{0,100}\b(?:newsletter|headlines|stories|news)\b.{0,200}\b(?:in your inbox|by email|delivered to you)\b/i.test(p)
+    || /^(?:related (?:stories|articles|coverage)|read more|more from .+|advertisement|sponsored content|share (?:this )?(?:article|story)|enlarge this image|hide caption|show caption|toggle caption)$/i.test(p);
+}
 export function finishExcerpt(candidates,author,limit=MAX_TEXT){
+  limit=Math.min(MAX_TEXT,limit);
   if(limit<=0)return null;
-  const useful=candidates.map(ps=>ps.map(normalized).filter(p=>p.length>=40&&!blockedText.test(p)));
+  const useful=candidates.map(ps=>{
+    const clean=ps.map(normalized).filter(p=>p&&!blockedText.test(p)&&!isBoilerplate(p));
+    clean.truncated=!!ps.truncated;
+    return clean;
+  });
+  // Prefer a recognized article body to the broader page. Keep short paragraphs
+  // and headings, rather than dropping authentic text based on paragraph length.
   const raw=useful.find(ps=>ps.join(" ").length>=180);
   if(!raw)return null;
-  const out=[];let chars=0,truncated=false;
+  const out=[];let chars=0,truncated=raw.truncated;
   for(const p of [...new Set(raw)]){
-    if(out.length>=8||chars>=limit){truncated=true;break;}
-    const left=limit-chars;
-    if(p.length>left){const cut=p.slice(0,left).replace(/\s+\S*$/,"").trim();if(cut)out.push(cut);truncated=true;break;}
-    out.push(p);chars+=p.length+2;
+    const left=limit-chars-(out.length?2:0);
+    if(out.length>=MAX_BLOCKS||left<=0){truncated=true;break;}
+    if(p.length>left){
+      const cut=p.slice(0,left);
+      const wordEnd=cut.lastIndexOf(" ");
+      const text=(wordEnd>0?cut.slice(0,wordEnd):cut).trim();
+      if(text)out.push(text);
+      truncated=true;break;
+    }
+    chars+=p.length+(out.length?2:0);out.push(p);
   }
-  return out.length?{paragraphs:out,author:normalized(author||"").slice(0,240),truncated}:null;
+  return out.length?{paragraphs:out,author:normalized(author||"").slice(0,240),truncated:!!truncated}:null;
 }
-export async function extractExcerpt(html,robotsHeader=""){
-  // Read only normal visible markup; never use scripts, embedded article-body
-  // JSON, subscriber-only markup, alternate cache copies or JS execution.
+// Keep selectors narrow and targeted; article/main are fallbacks. Do not
+// try embedded JSON, alternate page copies, or content outside the visible page.
+export function bodySelectors(target=""){
+  let host="";
+  try{host=new URL(target).hostname.replace(/^www\./,"");}catch{}
+  const specific={
+    "npr.org":["#storytext",".storytext"],
+    "theguardian.com":['[data-gu-name="body"]',".article-body-commercial-selector"],
+    "sciencedaily.com":["#text"],
+    "hackaday.com":[".entry-content"],
+    "missouriindependent.com":[".entry-content"],
+    "nextstl.com":[".entry-content"],
+    "quantamagazine.org":[".article-content"],
+    "theregister.com":["#body"],
+    "theregister.co.uk":["#body"],
+    "eff.org":[".field-name-body"],
+    "ksdk.com":[".article__body"],
+    "pmc.ncbi.nlm.nih.gov":[".pmc-article","#mc"]
+  };
+  return [...new Set([...(specific[host]||[]),'[itemprop="articleBody"]',".article-body",".article-content","article","main"])];
+}
+export async function extractExcerpt(html,robotsHeader="",target=""){
   if(gates.test(html)||snippetLimit(robotsHeader)===0)return null;
-  const groups=[[],[],[]];let author="",limit=snippetLimit(robotsHeader),restricted=false;
+  const selectors=bodySelectors(target);
+  const groups=selectors.map(()=>({blocks:[],truncated:false,chars:0}));
+  let author="",limit=snippetLimit(robotsHeader),restricted=false,excluded=false,order=0;
   const rewriter=new HTMLRewriter();
   rewriter.on("meta",{element(e){
     const name=(e.getAttribute("name")||e.getAttribute("property")||"").toLowerCase();
@@ -111,21 +153,56 @@ export async function extractExcerpt(html,robotsHeader=""){
     if(name==="author"||name==="article:author"){if(!author&&!/^https?:/i.test(value))author=value;}
     if(name==="robots"||name==="googlebot"||name===AGENT.toLowerCase())limit=Math.min(limit,snippetLimit(value));
   }});
-  for(const selector of ["script","style","noscript","template","aside","nav","footer","header","form","figure","[hidden]",'[aria-hidden="true"]',"[data-nosnippet]"]){
-    rewriter.on(selector,{element(e){e.remove();}});
-  }
-  const selectors=['[itemprop="articleBody"] p',"article p","main p"];
+  // Remove common photo/caption, newsletter, promotional and sharing containers
+  // before reading the body. Keep figure captions out, not article prose.
+  const discard=["script","style","noscript","template","aside","nav","footer","header","form","figure","figcaption","button","svg",
+    "[hidden]",'[aria-hidden="true"]','[style*="display:none"]','[style*="display: none"]',
+    '[class*="caption"]','[class*="photo-credit"]','[class*="image-credit"]','[class*="imagewrap"]','[class*="image-wrap"]',
+    '[class*="newsletter"]','[id*="newsletter"]','[class*="signup"]','[class*="sign-up"]',
+    '[class*="subscribe-promo"]','[class*="related-content"]','[class*="related-stories"]','[class*="share-tools"]',
+    '[class*="social-share"]','[class*="advertisement"]','[class*="advertising"]','[class*="author-bio"]'];
+  for(const selector of discard)rewriter.on(selector,{element(e){e.remove();}});
+  rewriter.on("[data-nosnippet]",{element(e){excluded=true;e.remove();}});
   selectors.forEach((selector,index)=>{
-    let current=null;
-    rewriter.on(selector,{
-      element(e){current="";e.onEndTag(()=>{if(current!==null){if(blockedText.test(current))restricted=true;
-        if(groups[index].length<30)groups[index].push(current);current=null;}});},
-      text(t){if(current!==null&&!t.removed&&current.length<7000)current+=t.text;}
-    });
+    const group=groups[index];
+    // Separate handlers keep paragraph and heading captures independent.
+    for(const tag of ["p","h2","h3","h4","li"]){
+      let current=null;
+      rewriter.on(selector+" "+tag,{
+        element(e){
+          if(e.removed)return;
+          const block={text:"",order:order++,clipped:false,previous:current};
+          current=block;
+          e.onEndTag(()=>{
+            if(blockedText.test(block.text))restricted=true;
+            const value=normalized(block.text);
+            if(value&&!isBoilerplate(value)){
+              if(group.blocks.length<MAX_BLOCKS&&group.chars<MAX_TEXT*2){
+                group.blocks.push({text:value,order:block.order});group.chars+=value.length;
+              }else group.truncated=true;
+              if(block.clipped)group.truncated=true;
+            }
+            current=block.previous;
+          });
+        },
+        text(t){
+          if(current===null||t.removed)return;
+          const left=MAX_TEXT-current.text.length;
+          if(t.text.length>left)current.clipped=true;
+          if(left>0)current.text+=t.text.slice(0,left);
+        }
+      });
+    }
   });
   // Consume the transformation to run the native streaming parse. Discard HTML.
   await rewriter.transform(new Response(html)).arrayBuffer();
-  return restricted?null:finishExcerpt(groups,author,limit);
+  if(restricted)return null;
+  const candidates=groups.map(group=>{
+    const values=group.blocks.sort((a,b)=>a.order-b.order).map(b=>b.text);
+    values.truncated=group.truncated||excluded;
+    return values;
+  });
+  return finishExcerpt(candidates,author,limit);
 }
 function respond(data,status=200,origin=null){
   const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",
@@ -136,7 +213,7 @@ function respond(data,status=200,origin=null){
 const fail=(origin,status=200)=>respond({ok:false,message:"Text preview unavailable. Open the original article."},status,origin);
 export async function handle(request,fetcher=fetch,extract=extractExcerpt){
   const url=new URL(request.url),origin=request.headers.get("Origin");
-  if(request.method==="GET"&&url.pathname==="/")return respond({service:"Untracked News preview",version:1},200,origin);
+  if(request.method==="GET"&&url.pathname==="/")return respond({service:"Untracked News preview",version:2},200,origin);
   if(url.pathname!=="/preview"||origin!==ORIGIN)return fail(origin,403);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{
     "Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS",
@@ -165,7 +242,7 @@ export async function handle(request,fetcher=fetch,extract=extractExcerpt){
     const directive=article.headers.get("x-robots-tag")||"";
     if(snippetLimit(directive)===0){await article.body?.cancel();return fail(origin);}
     const html=await readBounded(article,MAX_HTML);
-    const excerpt=await extract(html,directive);
+    const excerpt=await extract(html,directive,target.href);
     if(!excerpt)return fail(origin);
     return respond({ok:true,...excerpt},200,origin);
   }catch{return fail(origin);}

@@ -199,6 +199,33 @@ function wirePreviewDismiss(dialog){
 function previewParagraphs(body,paragraphs){
   body.replaceChildren();for(const para of paragraphs)body.append(el("p","",para));
 }
+function isPreviewBoilerplate(p){
+  return /(?:\b(?:hide|show|toggle) caption\s*|\benlarge this image\s*)$/i.test(p)
+    || /^(?:photo(?:graph)?|image|illustration|video) (?:credit|caption)s?\s*:/i.test(p)
+    || /^(?:sign up|subscribe|register|get updates|join (?:our|the))\b.{0,400}\b(?:newsletter|inbox|email updates|daily briefing)\b/i.test(p)
+    || /^(?:get|receive|have)\b.{0,100}\b(?:newsletter|headlines|stories|news)\b.{0,200}\b(?:in your inbox|by email|delivered to you)\b/i.test(p)
+    || /^(?:related (?:stories|articles|coverage)|read more|more from .+|advertisement|sponsored content|share (?:this )?(?:article|story)|enlarge this image|hide caption|show caption|toggle caption)$/i.test(p);
+}
+function cleanPreviewText(raw,wasTruncated=false){
+  const paragraphs=[];let remaining=120000,truncated=wasTruncated;
+  const seen=new Set();
+  for(const item of raw){
+    if(typeof item!=="string")continue;
+    const p=item.trim();
+    if(!p||seen.has(p)||isPreviewBoilerplate(p))continue;
+    if(paragraphs.length>=750||remaining<=0){truncated=true;break;}
+    const left=remaining-(paragraphs.length?2:0);
+    if(left<=0){truncated=true;break;}
+    if(p.length>left){
+      const cut=p.slice(0,left),i=cut.lastIndexOf(" ");
+      const text=(i>0?cut.slice(0,i):cut).trim();
+      if(text)paragraphs.push(text);
+      truncated=true;break;
+    }
+    paragraphs.push(p);seen.add(p);remaining-=p.length+(paragraphs.length>1?2:0);
+  }
+  return {paragraphs,truncated};
+}
 function resetPreviewCopy(){
   $("previewCopy").className="icon-btn copy-link-btn";
   $("previewCopy").setAttribute("aria-label","Copy article link");
@@ -254,14 +281,12 @@ async function openPreview(a){
     const data=await r.json();
     if(previewRequest!==controller||!dialog.open)return;
     if(!data.ok||!Array.isArray(data.paragraphs))throw Error("Preview unavailable");
-    const paragraphs=data.paragraphs.filter(x=>typeof x==="string"&&x.trim()).slice(0,8).map(s=>s.slice(0,4500));
-    let remaining=4500;const clipped=[];for(const para of paragraphs){if(remaining<=0)break;clipped.push(para.slice(0,remaining));remaining-=para.length;}
-    if(!clipped.length)throw Error("Preview unavailable");
-    previewParagraphs(body,clipped);
+    const {paragraphs,truncated}=cleanPreviewText(data.paragraphs,data.truncated===true);
+    if(!paragraphs.length)throw Error("Preview unavailable");
+    previewParagraphs(body,paragraphs);
     if(typeof data.author==="string"&&data.author.trim())$("previewAuthor").textContent=data.author.slice(0,240);
     status.className="preview-status preview-loaded";
-    const truncated=data.truncated===true||data.paragraphs.length>8||paragraphs.reduce((n,p)=>n+p.length,0)>4500;
-    status.textContent=truncated?"✓ Article text loaded · Excerpt":"✓ Article text loaded · Text-only preview";
+    status.textContent=truncated?"✓ Article text loaded · Excerpt":"✓ Article text loaded · Full available text";
   }catch{
     if(previewRequest===controller&&dialog.open){
       status.className="preview-status preview-unavailable";

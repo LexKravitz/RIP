@@ -1,6 +1,6 @@
 # Optional text-only previews
 
-The official Untracked News app uses a free Cloudflare Worker to fetch a limited text excerpt when you tap a headline. No setup is necessary for readers; the steps below are for operating your own preview service. It will fall back to the existing publisher-provided summary if it cannot retrieve the preview.
+The official Untracked News app uses a free Cloudflare Worker to fetch the available article text (up to 120,000 characters and 750 text blocks, or less if the publisher restricts previews) when you tap a headline. No setup is necessary for readers; the steps below are for operating your own preview service. Photo captions, newsletter prompts, and common promotional elements are filtered out. The extraction is best effort: a page may omit some content or use unsupported markup. It will fall back to the existing publisher-provided summary if it cannot retrieve the preview.
 
 ## One-time setup (no coding tools required)
 
@@ -13,6 +13,10 @@ The official Untracked News app uses a free Cloudflare Worker to fetch a limited
 7. In [Untracked News](https://lexkravitz.github.io/UntrackedNews/), open **Settings → Text previews → Advanced: preview service**, paste the address, and select Done.
 
 You can now tap headlines. The preview service uses no account, API key, database, paid model, or browser tracking script. It uses Cloudflare's native streaming HTML parser. Free limits can make some pages unavailable; the app will keep working with the RSS excerpt. Do not upgrade to a paid Workers plan solely to enable this feature.
+
+## Updating an existing Worker
+
+Open **Workers & Pages → untracked-preview → Edit code**, replace the code with the latest [preview.mjs](preview.mjs), and click **Deploy**. Opening the Worker URL should report version 2.
 
 ## Privacy and access
 

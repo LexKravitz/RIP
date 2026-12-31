@@ -68,3 +68,44 @@ test("research result links require a valid PMC identifier",()=>{
   assert.equal(run(`normalizePaper({id:"paper-pmc123",pmcid:"PMC123",title:"An open paper",publishedAt:"2026-01-01"}).url`),"https://pmc.ncbi.nlm.nih.gov/articles/PMC123/");
   assert.equal(run(`normalizePaper({id:"paper-pmc123",pmcid:"bad",title:"An open paper",publishedAt:"2026-01-01"})`),null);
 });
+test("zero-weight topics disappear from navigation while fixed tabs remain",()=>{
+  assert.equal(run(`for(const t of TOPICS)pref.weights[t]=0;
+    pref.weights.Neuroscience=4;pref.weights.DIY=3;
+    navigationPages().join("|")`),"For you|Latest|Research|Neuroscience|DIY|Saved");
+  assert.equal(run(`for(const t of TOPICS)pref.weights[t]=0;
+    pref.keywords="dopamine";navigationPages().join("|")`),"For you|Latest|Research|My keywords|Saved");
+});
+test("topic order persists and retains hidden topics for future re-enabling",()=>{
+  assert.equal(run(`pref.topicOrder=moveTopic(pref.topicOrder,"St. Louis",0);
+    pref.topicOrder=moveTopic(pref.topicOrder,"DIY",1);
+    pref.weights["St. Louis"]=0;writePrefs();pref=readPrefs();
+    const hidden=visibleNewsTopics().includes("St. Louis");
+    pref.weights["St. Louis"]=2;!hidden&&visibleNewsTopics().slice(0,2).join("|")==="St. Louis|DIY"`),true);
+});
+test("legacy and malformed topic order is repaired without losing any topic",()=>{
+  assert.equal(run(`localStorage.setItem(KEY,JSON.stringify({topicOrder:["AI","AI","not a topic","DIY"]}));
+    const p=readPrefs();p.topicOrder.slice(0,2).join("|")==="AI|DIY"&&p.topicOrder.length===TOPICS.length&&TOPICS.every(t=>p.topicOrder.includes(t))`),true);
+  assert.equal(run('readPrefs().topicOrder.join("|")===TOPICS.join("|")'),true);
+});
+test("zero-only stories are omitted from For you but shared tags and keywords still work",()=>{
+  assert.equal(run(`for(const t of TOPICS) pref.weights[t]=0;
+    pref.weights.Neuroscience=4;pref.keywords="dopamine";
+    const base={publishedAt:new Date().toISOString(),summary:"",source:"X",title:"News"};
+    data.articles=[{...base,id:"a",topics:["Science"]},{...base,id:"b",topics:["Science","Neuroscience"]},{...base,id:"c",topics:["AI"],title:"dopamine"}];
+    const matched=filtered().map(a=>a.id).sort().join("|");
+    page="Latest";matched==="b|c"&&filtered().length===3`),true);
+});
+test("reordering settings rows moves the DOM and updates accessible positions",()=>{
+  assert.equal(run(`const rows=["Science","Neuroscience","AI","DIY"].map(t=>{
+    const grip={setAttribute(k,v){this[k]=v;}};
+    return {dataset:{topic:t},querySelector(){return grip;}};
+  });
+  const container={querySelectorAll(){return rows;},insertBefore(row,before){
+    rows.splice(rows.indexOf(row),1);
+    rows.splice(before?rows.indexOf(before):rows.length,0,row);
+  }};
+  for(const row of rows)Object.defineProperty(row,"nextSibling",{get(){return rows[rows.indexOf(row)+1]||null}});
+  moveWeightRow(container,rows[0],2);
+  moveWeightRow(container,rows[3],0);
+  weightOrder(container).join("|")==="DIY|Neuroscience|AI|Science"&&rows[0].querySelector()["aria-label"]==="Reorder DIY, position 1 of 4"`),true);
+});

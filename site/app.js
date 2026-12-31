@@ -1,8 +1,5 @@
 "use strict";
 const TOPICS = ["Science","Neuroscience","AI","Technology","DIY","Privacy","World","US","St. Louis"];
-const NAV = [
-  ["For you","✳"],["Latest","◷"],["Research","⌕"],["Science","♧"],["Neuroscience","≋"],["AI","✦"],["Technology","⌘"],["DIY","⌑"],["Privacy","◈"],["World","◎"],["US","◉"],["St. Louis","⌂"],["Saved","☆"]
-];
 const DISPLAY = {"US":"U.S."};
 const DESCRIPTIONS = {"For you":"Ranked by your interests, not your clicks.","Latest":"All stories in reverse chronological order.","Saved":"Stories you have explicitly bookmarked on this device.","St. Louis":"Local St. Louis news and Missouri coverage."};
 const KEY = "newsreader.preferences.v1";
@@ -12,7 +9,7 @@ const STARTER_RESEARCH = [
   {name:"Feeding & obesity",keywords:"feeding, obesity, obese, food intake, food reward, appetite, high-fat diet, overeating, adiposity, satiety, hunger"},
   {name:"Mouse studies",keywords:"mouse, mice, murine"}
 ];
-const DEFAULT = {researchInterests:STARTER_RESEARCH,weights:{Science:4,Neuroscience:4,AI:4,Technology:4,DIY:3,Privacy:2,World:2,US:2,"St. Louis":3},keywords:"",ignored:"",disabled:[],hidden:[],saved:{},theme:"dark",themeVersion:2};
+const DEFAULT = {researchInterests:STARTER_RESEARCH,topicOrder:TOPICS,weights:{Science:4,Neuroscience:4,AI:4,Technology:4,DIY:3,Privacy:2,World:2,US:2,"St. Louis":3},keywords:"",ignored:"",disabled:[],hidden:[],saved:{},theme:"dark",themeVersion:2};
 const $ = id => document.getElementById(id);
 const el = (tag, cls, txt) => {
   const n=document.createElement(tag); if(cls) n.className=cls; if(txt!==undefined) n.textContent=txt; return n;
@@ -23,6 +20,7 @@ function readPrefs(){
     const p=JSON.parse(localStorage.getItem(KEY)); if(!p||typeof p!=="object") return cloneDefault();
     const result=cloneDefault();
     for(const t of TOPICS) if(Number.isFinite(p.weights?.[t])) result.weights[t]=Math.max(0,Math.min(5,Math.round(p.weights[t])));
+    result.topicOrder=normalizeTopicOrder(p.topicOrder);
     for(const k of ["keywords","ignored"]) if(typeof p[k]==="string") result[k]=p[k].slice(0,1000);
     for(const k of ["disabled","hidden"]) if(Array.isArray(p[k])) result[k]=p[k].filter(x=>typeof x==="string").slice(-1500);
     if(p.saved&&typeof p.saved==="object"&&!Array.isArray(p.saved)) {
@@ -32,6 +30,22 @@ function readPrefs(){
     if(["light","dark"].includes(p.theme) || (p.theme==="system" && p.themeVersion===2)) result.theme=p.theme;
     return result;
   } catch {return cloneDefault();}
+}
+function normalizeTopicOrder(order){
+  const requested=Array.isArray(order)?order.filter(t=>TOPICS.includes(t)):[];
+  return [...new Set([...requested,...TOPICS])];
+}
+function visibleNewsTopics(settings=pref){
+  return normalizeTopicOrder(settings.topicOrder).filter(t=>settings.weights[t]>0);
+}
+function navigationPages(settings=pref){
+  return ["For you","Latest","Research",...(terms(settings.keywords).length?["My keywords"]:[]),...visibleNewsTopics(settings),"Saved"];
+}
+function moveTopic(order,topic,index){
+  const next=[...order],from=next.indexOf(topic);
+  if(from<0)return next;
+  const to=Math.max(0,Math.min(next.length-1,index));
+  next.splice(from,1);next.splice(to,0,topic);return next;
 }
 function normalizeInterests(items){
   const seen=new Set(),out=[];
@@ -156,7 +170,8 @@ function story(group,index){
   const card=el("article", "story");
   const meta=el("div","meta");meta.append(el("span","source",a.source),el("span","dot","·"),el("time","",relativeDate(a.publishedAt)));
   meta.querySelector("time").dateTime=a.publishedAt;
-  for(const t of a.topics.slice(0,3))meta.append(el("span","topic",DISPLAY[t]||t));
+  const shownTopics=page==="For you"?a.topics.filter(t=>pref.weights[t]>0):a.topics;
+  for(const t of shownTopics.slice(0,3))meta.append(el("span","topic",DISPLAY[t]||t));
   card.append(meta);
   const h=el("h2");h.append(link(a,a.title,"headline"));card.append(h);
   if(a.summary)card.append(el("p","summary",a.summary));
@@ -182,8 +197,7 @@ function showPage(t){
 }
 function renderNav(){
   const nav=$("navigation"),left=nav.scrollLeft;nav.replaceChildren();
-  const tabs=terms(pref.keywords).length?[...NAV.slice(0,3),["My keywords"],...NAV.slice(3)]:NAV;
-  for(const [name] of tabs){
+  for(const name of navigationPages()){
     const b=el("button","nav-btn"+(page===name?" active":""),DISPLAY[name]||name);
     b.type="button";
     if(page===name)b.setAttribute("aria-current","page");
@@ -334,12 +348,86 @@ function setInterestRows(interests){
   $("researchInterests").replaceChildren();$("addInterest").disabled=false;
   interests.forEach(addInterestRow);
 }
+// A dedicated grip leaves the sliders and scrolling independent of reordering.
+function weightRows(container){return [...container.querySelectorAll(".weight-row")];}
+function weightOrder(container){return weightRows(container).map(row=>row.dataset.topic);}
+function updateWeightGrips(container){
+  const rows=weightRows(container);
+  rows.forEach((row,i)=>{
+    const name=DISPLAY[row.dataset.topic]||row.dataset.topic;
+    row.querySelector(".weight-grip").setAttribute("aria-label","Reorder "+name+", position "+(i+1)+" of "+rows.length);
+  });
+}
+function moveWeightRow(container,row,index){
+  const rows=weightRows(container),order=rows.map(r=>r.dataset.topic),from=rows.indexOf(row);
+  if(from<0)return false;
+  const next=moveTopic(order,row.dataset.topic,index),to=next.indexOf(row.dataset.topic);
+  if(from===to)return false;
+  container.insertBefore(row,to>from?rows[to].nextSibling:rows[to]);
+  updateWeightGrips(container);return true;
+}
+function wireWeightReordering(container){
+  let drag=null;
+  function moveAtY(){
+    if(!drag)return;
+    const others=weightRows(container).filter(row=>row!==drag.row);
+    const index=others.filter(row=>{const r=row.getBoundingClientRect();return drag.y>r.top+r.height/2;}).length;
+    moveWeightRow(container,drag.row,index);
+  }
+  function autoScroll(){
+    if(!drag)return;
+    const scroller=container.closest(".dialog-scroll");
+    if(scroller){
+      const bounds=scroller.getBoundingClientRect(),list=container.getBoundingClientRect();
+      const delta=drag.y<bounds.top+35&&list.top<bounds.top+12?-9:drag.y>bounds.bottom-35&&list.bottom>bounds.bottom-12?9:0;
+      if(delta){scroller.scrollTop+=delta;moveAtY();}
+    }
+    drag.frame=requestAnimationFrame(autoScroll);
+  }
+  function finish(event){
+    if(!drag||event.pointerId!==drag.id)return;
+    const current=drag;drag=null;
+    cancelAnimationFrame(current.frame);
+    current.row.classList.remove("dragging");
+    if(container.hasPointerCapture(current.id))container.releasePointerCapture(current.id);
+    current.grip.focus({preventScroll:true});
+  }
+  container.addEventListener("pointerdown",event=>{
+    const grip=event.target.closest(".weight-grip");
+    if(!grip||event.button!==0||!event.isPrimary||drag)return;
+    event.preventDefault();
+    const row=grip.closest(".weight-row");
+    grip.focus({preventScroll:true});
+    drag={row,grip,id:event.pointerId,y:event.clientY,frame:0};
+    row.classList.add("dragging");
+    container.setPointerCapture(event.pointerId);
+    drag.frame=requestAnimationFrame(autoScroll);
+  });
+  container.addEventListener("pointermove",event=>{
+    if(!drag||event.pointerId!==drag.id)return;
+    drag.y=event.clientY;moveAtY();
+  });
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])container.addEventListener(event,finish);
+  container.addEventListener("keydown",event=>{
+    const grip=event.target.closest(".weight-grip");
+    if(!grip||!["ArrowUp","ArrowDown","Home","End"].includes(event.key))return;
+    event.preventDefault();
+    const row=grip.closest(".weight-row"),rows=weightRows(container),i=rows.indexOf(row);
+    const to=event.key==="Home"?0:event.key==="End"?rows.length-1:i+(event.key==="ArrowUp"?-1:1);
+    if(moveWeightRow(container,row,to)){
+      grip.focus({preventScroll:true});row.scrollIntoView({block:"nearest"});
+    }
+  });
+}
 function openSettings(){
   const weights=$("weights");weights.replaceChildren();
-  for(const t of TOPICS){
-    const row=el("div","weight-row"),lab=el("label","",DISPLAY[t]||t),input=el("input"),o=el("output","",pref.weights[t]);
-    const id="weight-"+t.replace(/\W+/g,"-");lab.htmlFor=id;input.type="range";input.min="0";input.max="5";input.step="1";input.value=pref.weights[t];input.id=id;input.dataset.topic=t;o.htmlFor=id;input.addEventListener("input",()=>{o.value=input.value;});row.append(lab,input,o);weights.append(row);
+  for(const t of normalizeTopicOrder(pref.topicOrder)){
+    const row=el("div","weight-row"),grip=el("button","weight-grip","⠿"),lab=el("label","",DISPLAY[t]||t),input=el("input"),o=el("output","",pref.weights[t]);
+    row.dataset.topic=t;row.classList.toggle("weight-off",pref.weights[t]===0);
+    grip.type="button";grip.title="Drag to reorder, or use the up/down arrow keys";grip.setAttribute("aria-describedby","newsOrderHint");
+    const id="weight-"+t.replace(/\W+/g,"-");lab.htmlFor=id;input.type="range";input.min="0";input.max="5";input.step="1";input.value=pref.weights[t];input.id=id;input.dataset.topic=t;o.htmlFor=id;input.addEventListener("input",()=>{o.value=input.value;row.classList.toggle("weight-off",Number(input.value)===0);});row.append(grip,lab,input,o);weights.append(row);
   }
+  updateWeightGrips(weights);
   setInterestRows(pref.researchInterests);
   $("keywords").value=pref.keywords;$("ignored").value=pref.ignored;$("theme").value=pref.theme;
   const source=$("sources");source.replaceChildren();
@@ -351,12 +439,13 @@ function openSettings(){
 }
 function saveSettings(){
   for(const n of $("weights").querySelectorAll("input"))pref.weights[n.dataset.topic]=Number(n.value);
+  pref.topicOrder=normalizeTopicOrder(weightOrder($("weights")));
   pref.keywords=$("keywords").value.slice(0,1000);pref.ignored=$("ignored").value.slice(0,1000);pref.theme=$("theme").value;
   const rows=[...$("researchInterests").querySelectorAll(".interest-row")];
   const interests=rows.map(row=>({name:row.querySelector(".interest-name").value,keywords:row.querySelector(".interest-keywords").value}));
   pref.researchInterests=normalizeInterests(interests);
   researchTheme=pref.researchInterests.length?"My interests":"All papers";
-  if(page==="My keywords"&&!terms(pref.keywords).length)page="For you";
+  if(!navigationPages().includes(page)){page="For you";query="";$("search").value="";}
   const checks=[...$("sources").querySelectorAll("input")];if(checks.length)pref.disabled=checks.filter(n=>!n.checked).map(n=>n.dataset.publisher);
   applyTheme();writePrefs();$("settingsDialog").close();limit=24;render();toast("Preferences saved locally.");
 }
@@ -372,6 +461,7 @@ function openPrivacy(){
 $("refresh").addEventListener("click",()=>page==="Research"?loadResearch():load());
 $("researchSort").addEventListener("change",e=>{researchSort=e.target.value;limit=24;render();});
 $("settings").addEventListener("click",openSettings);
+wireWeightReordering($("weights"));
 $("addInterest").addEventListener("click",()=>addInterestRow());
 $("starterInterests").addEventListener("click",()=>{if(!$("researchInterests").children.length||confirm("Replace research topics with the neuroscience starter set?"))setInterestRows(STARTER_RESEARCH);});
 $("clearInterests").addEventListener("click",()=>setInterestRows([]));

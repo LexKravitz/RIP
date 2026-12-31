@@ -38,6 +38,8 @@ jobs:
           node --check site/app.js
       - name: Collect public news
         run: python3 scripts/update_feed.py
+      - name: Collect open-access research
+        run: python3 scripts/update_research.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

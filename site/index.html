@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="A personal news reader for public, free-to-read stories. No tracking.">
   <title>NewsReader</title>
@@ -13,47 +13,29 @@
 <body>
 <header class="topbar">
   <div class="top-inner">
-    <a class="brand" href="./" aria-label="NewsReader home"><span class="mark" aria-hidden="true">N.</span><span>NewsReader</span></a>
+    <a class="brand" href="./" aria-label="NewsReader home"><span class="mark" aria-hidden="true">N</span><span>NewsReader</span></a>
     <div class="top-actions">
-      <span class="privacy"><span class="green-dot"></span> No tracking</span>
+      <button class="privacy" id="about" aria-label="Privacy and sources"><span class="green-dot"></span><span>No tracking</span></button>
       <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
       <button class="icon-btn" id="settings" aria-label="Settings" title="Settings">⚙</button>
     </div>
   </div>
+  <div class="tabbar"><nav id="navigation" aria-label="News sections"></nav></div>
 </header>
-<div class="layout">
-  <aside class="sidebar">
-    <nav id="navigation" aria-label="News sections"></nav>
-    <div class="side-foot"><button class="text-btn" id="about">Privacy & sources</button><p id="sourceCount"></p></div>
-  </aside>
-  <main id="main">
-    <div class="heading">
-      <div>
-        <div class="eyebrow" id="today"></div>
-        <h1 id="pageTitle">For you</h1>
-        <p class="subtitle" id="pageSubtitle">News selected using your interests, not your clicks.</p>
-      </div>
-      <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Filter stories" aria-label="Filter stories" autocomplete="off"></div>
-    </div>
-    <div class="feed-bar">
-      <div id="feedStatus" role="status">Loading the latest headlines…</div>
-      <button class="text-btn" id="tune">Tune your feed</button>
-    </div>
-    <section id="feed" aria-label="Articles" aria-live="polite"></section>
-    <button id="more" class="more" hidden>Load more stories</button>
-  </main>
-  <aside class="digest" aria-label="Reader information">
-    <section class="panel interest-panel">
-      <div class="panel-title"><h2>Your interests</h2><button class="text-btn" id="editInterests">Edit</button></div>
-      <div id="interestOverview"></div>
-    </section>
-    <section class="panel privacy-panel">
-      <div class="panel-title"><h2>A quieter way to read.</h2></div>
-      <p>Free-to-read sources. No engagement algorithm. No accounts. Your selections never leave this browser.</p>
-      <button class="text-btn" id="learnPrivacy">How it works →</button>
-    </section>
-  </aside>
-</div>
+<main id="main" class="reader">
+  <h1 id="pageTitle" class="sr-only">For you</h1>
+  <div class="heading" id="heading">
+    <div class="eyebrow" id="today"></div>
+    <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Filter stories" aria-label="Filter stories" autocomplete="off"></div>
+  </div>
+  <div class="research-controls" id="researchControls" hidden>
+    <div class="theme-tabs" id="researchThemes" aria-label="Research themes"></div>
+    <label class="sort-label" for="researchSort"><span class="sr-only">Sort papers</span><select id="researchSort" aria-label="Sort papers"><option value="relevance">Relevant</option><option value="newest">Newest</option><option value="cited">Most cited</option></select></label>
+  </div>
+  <div class="feed-bar"><div id="feedStatus" role="status">Loading the latest headlines…</div></div>
+  <section id="feed" aria-label="Articles" aria-live="polite"></section>
+  <button id="more" class="more" hidden>Load more stories</button>
+</main>
 <dialog id="settingsDialog" class="dialog">
   <div class="dialog-head"><div><h2>Make it your own</h2><p>Everything here is stored only on this device.</p></div><button id="closeSettings" class="icon-btn" aria-label="Close settings">×</button></div>
   <div class="dialog-scroll">
@@ -79,6 +61,8 @@
     <p>NewsReader uses a curated publisher allowlist and excludes obvious subscriber-only items and links to outside domains. It does not retrieve full articles or bypass paywalls. Access policies can change: if a source starts charging, disable it in Settings.</p>
     <h3>What happens when you open a story?</h3>
     <p>Links go directly to the publisher, with common tracking parameters removed and referrer sharing disabled. Publishers and GitHub's hosting infrastructure may still record traffic. Your browser's own privacy settings apply.</p>
+    <h3>Research search</h3>
+    <p>The Research tab searches a local index of open-access papers collected from Europe PMC using fixed topic queries. It searches titles, authors, journals and abstract terms. It is not a search of every scholarly paper, and your queries are never sent to Europe PMC. Full text opens in PubMed Central.</p>
     <h3>How recommendations work</h3>
     <p>For you ranks articles with explicit topic weights, keyword matches and recency, then mixes publishers. It groups similar headlines approximately. It never learns from what you open or how long you read.</p>
     <h3>Feed status</h3><div id="statusList" class="sources"></div>

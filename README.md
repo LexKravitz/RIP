@@ -3,6 +3,7 @@
 A personal, privacy-first news reader. No account, ads, analytics, cookies, third-party scripts, remote fonts, or hotlinked images. Every visitor receives the same static feed snapshot; ranking, preferences, explicit bookmarks and dismissals live only in their browser. No click or reading-time monitoring.
 
 - Browse a ranked **For you** feed, a chronological **Latest** feed, and topics.
+- **Research** searches a local, daily-refreshed scholarly index of open-access PMC articles on dopamine, basal ganglia, feeding and obesity in mice. Choose a theme or search titles, authors, journals and abstract terms; sort by relevance, date, or citation count. The collection uses fixed Europe PMC queries; interactive searches never leave your browser. It is a bounded index, not a complete scholarly search engine.
 - Tune interests, add preferred/ignored keywords, and disable publishers under Settings.
 - Only curated public, generally free-to-read RSS/Atom feeds are ingested. The collector stores titles, short publisher-provided descriptions, links, and dates; it does not scrape article bodies or bypass paywalls.
 - Links must belong to the allowlisted publisher domain; known tracking query parameters are stripped and links open without a referrer. The host and publisher may still log their own traffic. A publisher can change its access policy; remove such a source in Settings.
@@ -18,6 +19,7 @@ In the repository settings, choose **Pages → Build and deployment → Source �
 ```sh
 python3 -m unittest discover -s tests -v
 python3 scripts/update_feed.py
+python3 scripts/update_research.py
 python3 -m http.server --directory site 8080
 ```
 

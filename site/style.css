@@ -36,11 +36,17 @@ button:disabled{cursor:wait;opacity:.6}
 .icon-btn{display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:21px;line-height:1;width:39px;height:39px}
 .icon-btn:hover{background:var(--surface-2)}
 .tabbar{max-width:1060px;margin:auto;padding:0 24px}
-#navigation{display:flex;align-items:center;gap:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 0 11px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+#navigation{display:flex;align-items:center;gap:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 0 11px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 #navigation::-webkit-scrollbar{display:none}
-.nav-btn{flex:none;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);padding:8px 11px;font-weight:600;white-space:nowrap;font-size:13px;line-height:1.35}
-.nav-btn:hover{background:var(--surface);color:var(--ink)}
-.nav-btn.active{background:var(--accent-bg);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 18%,transparent)}
+.nav-item{flex:none;display:flex;align-items:center;border:1px solid transparent;border-radius:8px;color:var(--muted);touch-action:pan-y}
+.nav-item:hover{background:var(--surface);color:var(--ink)}
+.nav-item.active{background:var(--accent-bg);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 18%,transparent)}
+.nav-btn{flex:none;border:0;border-radius:7px;background:transparent;color:inherit;padding:8px 10px;font-weight:600;white-space:nowrap;font-size:13px;line-height:1.35;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.nav-item:has(.nav-close) .nav-btn{padding-right:2px}
+.nav-close{flex:none;display:grid;place-items:center;width:26px;min-height:33px;padding:0 4px;border:0;border-radius:7px;background:transparent;color:var(--subtle);opacity:.65;font-size:17px;line-height:1}
+.nav-close:hover,.nav-close:focus-visible{opacity:1;color:var(--ink);background:var(--surface-2)}
+.nav-item.dragging{outline:1px solid var(--subtle);background:var(--surface-2);color:var(--ink);opacity:.8}
+.nav-item.dragging .nav-btn{cursor:grabbing}
 .reader{max-width:840px;margin:0 auto;padding:24px 24px 64px}
 .heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
 .eyebrow{font-size:13px;color:var(--muted);font-weight:600}
@@ -102,6 +108,9 @@ button:disabled{cursor:wait;opacity:.6}
 .weight-row.weight-off label,.weight-row.weight-off output{color:var(--subtle)}
 .weight-row input{width:100%;accent-color:var(--accent);min-width:0}
 .weight-row output{text-align:center;font-weight:650;color:var(--accent)}
+.utility-tabs{display:flex;flex-wrap:wrap;gap:7px 14px;margin:9px 0 14px}
+.utility-tab{display:flex;align-items:center;gap:7px;color:var(--muted);min-height:32px;cursor:pointer}
+.utility-tab input{width:17px;height:17px;accent-color:var(--accent);margin:0}
 .field{display:block;width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:11px 12px;border-radius:8px;margin:6px 0 8px;font-size:14px}
 .field::placeholder{color:var(--subtle)}
 .dialog-scroll label{font-size:13px;font-weight:600}
@@ -127,7 +136,8 @@ button:disabled{cursor:wait;opacity:.6}
   .icon-btn{width:36px;height:36px;font-size:19px}
   .tabbar{padding:0 15px}
   #navigation{gap:4px;padding:3px 0 9px}
-  .nav-btn{padding:8px 10px;font-size:13px}
+  .nav-btn{padding:8px 8px;font-size:13px}
+  .nav-close{min-height:36px;width:27px}
   .reader{padding:17px 16px 40px}
   .heading{gap:12px;align-items:center;margin-bottom:10px}
   .eyebrow{font-size:12px}

@@ -43,7 +43,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=8","style.css?v=8","install.js?v=8"]){
+  for(const asset of ["app.js?v=9","style.css?v=9","install.js?v=9"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });

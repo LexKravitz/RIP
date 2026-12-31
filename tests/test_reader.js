@@ -109,3 +109,32 @@ test("reordering settings rows moves the DOM and updates accessible positions",(
   moveWeightRow(container,rows[3],0);
   weightOrder(container).join("|")==="DIY|Neuroscience|AI|Science"&&rows[0].querySelector()["aria-label"]==="Reorder DIY, position 1 of 4"`),true);
 });
+test("direct tab ordering includes utility tabs and persists alongside topic order",()=>{
+  assert.equal(run(`const visible=navigationPages();
+    const reordered=moveTopic(moveTopic(visible,"Saved",1),"DIY",2);
+    const ok=reorderVisibleTabs(pref,reordered);writePrefs();pref=readPrefs();
+    ok&&navigationPages().join("|")===reordered.join("|")&&pref.topicOrder[0]==="DIY"`),true);
+});
+test("direct drag preserves hidden slots and rejects invalid orders",()=>{
+  assert.equal(run(`pref.weights.Science=0;pref.hiddenTabs=["Latest"];
+    const start=navigationPages(),reordered=moveTopic(start,"DIY",1);
+    const ok=reorderVisibleTabs(pref,reordered),invalid=reorderVisibleTabs(pref,["For you","DIY"]);
+    const unchanged=navigationPages().join("|")===reordered.join("|");
+    pref.weights.Science=3;pref.hiddenTabs=[];
+    ok&&!invalid&&unchanged&&navigationPages().includes("Latest")&&navigationPages().includes("Science")`),true);
+});
+test("hiding a topic sets its weight to zero and undo restores its old weight",()=>{
+  assert.equal(run(`pref.weights.DIY=3;const undo=hideNavigationTab(pref,"DIY");
+    const hidden=pref.weights.DIY===0&&!navigationPages().includes("DIY");
+    undo();hidden&&pref.weights.DIY===3&&navigationPages().includes("DIY")`),true);
+});
+test("utility tab closes persist without destroying research interests or keywords",()=>{
+  assert.equal(run(`pref.keywords="dopamine";const undo=hideNavigationTab(pref,"Research");
+    hideNavigationTab(pref,"My keywords");writePrefs();pref=readPrefs();
+    !navigationPages().includes("Research")&&!navigationPages().includes("My keywords")&&pref.researchInterests.length===4&&pref.keywords==="dopamine"&&hideNavigationTab(pref,"For you")===null&&navigationPages().includes("For you")`),true);
+});
+test("settings topic reordering keeps utility tabs in their directly arranged slots",()=>{
+  assert.equal(run(`const reordered=moveTopic(navigationPages(),"Saved",1);reorderVisibleTabs(pref,reordered);
+    pref.topicOrder=moveTopic(pref.topicOrder,"DIY",0);pref.tabOrder=normalizeTabOrder(pref.tabOrder,pref.topicOrder);
+    navigationPages()[1]==="Saved"&&navigationPages().filter(t=>TOPICS.includes(t))[0]==="DIY"`),true);
+});

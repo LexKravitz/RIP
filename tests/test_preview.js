@@ -136,8 +136,8 @@ test("only visible headlines below sticky navigation are preloaded, then open fr
   const c=appContext(async(url,opts)=>{urls.push(JSON.parse(opts.body).url);assert.equal(opts.credentials,"omit");return previewResponse();});
   setVisibleHeadlines(c,[
     {article:{...article,url:"https://www.npr.org/covered"},rect:{...visibleRect,top:40,bottom:90}},
-    {article:{...article,url:"https://www.npr.org/offscreen"},rect:{...visibleRect,top:900,bottom:950}},
-    {article,rect:visibleRect}
+    {article,rect:visibleRect},
+    {article:{...article,url:"https://www.npr.org/offscreen"},rect:{...visibleRect,top:900,bottom:950}}
   ]);
   await c.run("preloadVisiblePreview()");
   assert.deepEqual(urls,[article.url]);
@@ -145,6 +145,10 @@ test("only visible headlines below sticky navigation are preloaded, then open fr
   assert.equal(urls.length,1);
   assert.equal(c.nodes.get("previewBody").children[0].textContent,"Preloaded article text");
   assert.equal(c.nodes.get("previewAuthor").textContent,"Author");
+});
+test("preview visibility scan stops at the first headline below the viewport",()=>{
+  const c=appContext(()=>{});setVisibleHeadlines(c,[{article,rect:{...visibleRect,top:900,bottom:950}}]);
+  assert.equal(c.run(`const sentinel={getBoundingClientRect(){throw Error("offscreen card should not be measured")}};previewArticles.set(sentinel,{url:"https://www.npr.org/later"});headlineCandidates.push(sentinel);visiblePreviewCandidate()`),null);
 });
 test("a tap during preload reuses its in-flight request instead of fetching twice",async()=>{
   let complete,calls=0;

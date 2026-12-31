@@ -178,9 +178,23 @@ function clusters(articles){
   }
   return groups;
 }
+// Cache filtered lists for the current snapshot, one per section. Saved is
+// deliberately uncached because bookmarks can change independently.
+let filteredSource=null;
+const filteredLists=new Map(),groupCache=new WeakMap();
+function groupedNews(list){
+  let result=groupCache.get(list);
+  if(!result){result=clusters(list);groupCache.set(list,result);}
+  return result;
+}
 function filtered(){
-  const src=page==="Saved"?Object.values(pref.saved):data.articles;
+  const saved=page==="Saved",src=saved?Object.values(pref.saved):data.articles;
   const excluded=terms(pref.ignored),q=query.trim().toLowerCase();
+  if(filteredSource!==data.articles){filteredSource=data.articles;filteredLists.clear();}
+  const tabKey=page==="Latest"?navigationPages().slice().sort().join("|"):"";
+  const key=JSON.stringify([q,pref.ignored,pref.keywords,pref.disabled,pref.hidden,tabKey]);
+  const cached=filteredLists.get(page);
+  if(!saved&&cached?.key===key)return cached.result;
   const dismissed=new Set(pref.hidden);
   let list=src.filter(a=>!dismissed.has(a.id)&&(page==="Saved"||(!pref.disabled.includes(a.source)&&!hits(a,excluded).length)));
   if(page==="Latest"){
@@ -189,7 +203,9 @@ function filtered(){
   }else if(page==="My keywords")list=list.filter(a=>hits(a,terms(pref.keywords)).length);
   else if(TOPICS.includes(page)) list=list.filter(a=>a.topics.includes(page));
   if(q)list=list.filter(a=>hay(a).includes(q));
-  return [...list].sort((a,b)=>publicationTime(b)-publicationTime(a));
+  const result=[...list].sort((a,b)=>publicationTime(b)-publicationTime(a));
+  if(!saved)filteredLists.set(page,{key,result});
+  return result;
 }
 function link(a,label,cls){
   const anchor=el("a",cls,label);anchor.href=a.url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.referrerPolicy="no-referrer";return anchor;
@@ -232,7 +248,7 @@ function wirePreviewDismiss(dialog){
   });
 }
 function previewParagraphs(body,paragraphs){
-  body.replaceChildren();for(const para of paragraphs)body.append(el("p","",para));
+  body.replaceChildren(...paragraphs.map(para=>el("p","",para)));
 }
 function isPreviewBoilerplate(p){
   return /(?:\b(?:hide|show|toggle) caption\s*|\benlarge this image\s*)$/i.test(p)
@@ -417,6 +433,9 @@ function visiblePreviewCandidate(now=Date.now()){
     const article=previewArticles.get(anchor);
     if(!article||!article.url)continue;
     const r=anchor.getBoundingClientRect();
+    // Headline cards are in normal vertical flow; once one is fully below
+    // the viewport, the remaining cards cannot be visible.
+    if(r.top>=bottom)break;
     if(r.height<=0||r.width<=0||r.right<=0||r.left>=right)continue;
     // At least half the headline must actually be visible, below the sticky bar.
     if(Math.min(r.bottom,bottom)-Math.max(r.top,top)<r.height*.5)continue;
@@ -521,7 +540,7 @@ async function openPreview(a){
   }finally{if(previewRequest===entry)previewRequest=null;}
 }
 function action(label,symbol,run,pressed=false){
-  const b=el("button",pressed?"action saved":"action");b.type="button";b.setAttribute("aria-label",label);b.title=label;
+  const b=el("button",pressed?"action saved":"action");b.type="button";b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",String(pressed));b.title=label;
   b.append(el("span","",symbol),el("span","action-label",label));
   b.addEventListener("click",run);return b;
 }
@@ -881,16 +900,22 @@ function paperResults(){
   return results;
 }
 function latestIncludesResearch(){return navigationPages().includes("Research");}
+let latestResultCache=null;
 function latestItems(){
+  const news=filtered(),includeResearch=latestIncludesResearch();
+  const cache=latestResultCache;
+  if(cache&&cache.news===news&&cache.papers===research.papers&&cache.interests===pref.researchInterests&&cache.includeResearch===includeResearch&&cache.query===query)return cache.result;
   const dismissed=new Set(pref.hidden),theme=pref.researchInterests.length?"My interests":"All papers";
-  const papers=latestIncludesResearch()?research.papers.filter(p=>!dismissed.has(p.id)&&paperMatches(p,query)&&researchFilter(p,theme)):[];
-  const items=[...filtered().map(article=>({kind:"news",article})),...papers.map(article=>({kind:"paper",article}))];
+  const papers=includeResearch?research.papers.filter(p=>!dismissed.has(p.id)&&paperMatches(p,query)&&researchFilter(p,theme)):[];
+  const items=[...news.map(article=>({kind:"news",article})),...papers.map(article=>({kind:"paper",article}))];
   items.sort((a,b)=>publicationTime(b.article)-publicationTime(a.article));
   const ids=new Set(),urls=new Set();
-  return items.filter(({article})=>{
+  const result=items.filter(({article})=>{
     if(ids.has(article.id)||(article.url&&urls.has(article.url)))return false;
     ids.add(article.id);if(article.url)urls.add(article.url);return true;
   });
+  latestResultCache={news,papers:research.papers,interests:pref.researchInterests,includeResearch,query,result};
+  return result;
 }
 function asBookmark(p){
   return {id:p.id,title:p.title.slice(0,240),source:p.journal.slice(0,100),summary:p.authors? p.authors.slice(0,280):p.summary,url:p.url,publishedAt:p.publishedAt,topics:["Science","Neuroscience"],feedId:"research"};
@@ -912,25 +937,101 @@ function paperCard(p){
   actions.append(action(saved?"Saved":"Save",saved?"★":"☆",()=>bookmark(asBookmark(p)),saved));
   actions.append(dismissButton(p));footer.append(actions);card.append(footer);wireSwipeDismiss(card,()=>hide(p));return card;
 }
-function renderResearch(){
-  const themes=$("researchThemes"),left=themes.scrollLeft;themes.replaceChildren();
-  for(const [t,label] of researchTabs()){
-    const b=el("button","theme-btn"+(researchTheme===t?" active":""),label);b.type="button";b.setAttribute("aria-pressed",String(researchTheme===t));b.addEventListener("click",()=>{researchTheme=t;limit=24;render();});themes.append(b);
+// Reconcile visible cards by stable article identity and displayed content.
+// Unchanged cards stay connected (including focus, text selection and open
+// coverage details); refreshing or appending items doesn't recreate them.
+const feedRowMeta=new WeakMap();
+function articleSignature(a){
+  return [a.id,a.url,a.title,a.source,a.publishedAt,a.summary,a.topics,a.feedId,a.pmcid,a.journal,a.authors,a.citedBy];
+}
+function feedRowSignature(row){
+  if(row.kind==="paper")return JSON.stringify([articleSignature(row.article),matchedInterests(row.article).map(t=>t.name)]);
+  const group=row.group||{primary:row.article,other:[]};
+  return JSON.stringify([articleSignature(group.primary),group.other.map(articleSignature)]);
+}
+function refreshCardState(node,row,meta){
+  const a=row.article||row.group.primary,saved=!!pref.saved[a.id];
+  if(meta.saved!==saved){
+    const button=node.querySelector(".story-actions .action");
+    if(button){
+      const label=saved?"Saved":"Save";
+      button.classList.toggle("saved",saved);button.setAttribute("aria-pressed",String(saved));
+      button.setAttribute("aria-label",label);button.title=label;
+      button.children[0].textContent=saved?"★":"☆";button.children[1].textContent=label;
+    }
+    meta.saved=saved;
   }
-  themes.scrollLeft=left;
+  const minute=Math.floor(Date.now()/60000);
+  if(row.kind==="news"&&meta.minute!==minute){
+    const time=node.querySelector("time"),label=relativeDate(a.publishedAt);
+    if(time&&time.textContent!==label)time.textContent=label;
+    meta.minute=minute;
+  }
+}
+function reconcileFeed(feed,rows,emptyMessage=null,editPreferences=false){
+  if(!rows.length){
+    const signature=JSON.stringify([emptyMessage,editPreferences]);
+    const old=feed.children[0];
+    if(feed.children.length===1&&feedRowMeta.get(old)?.empty===signature)return;
+    const empty=el("div","empty");
+    empty.append(el("h2","",emptyMessage[0]),el("p","",emptyMessage[1]));
+    if(editPreferences){const b=el("button","primary","Edit preferences");b.addEventListener("click",openSettings);empty.append(b);}
+    feedRowMeta.set(empty,{empty:signature});feed.replaceChildren(empty);return;
+  }
+  const old=new Map();
+  for(const node of feed.children){const meta=feedRowMeta.get(node);if(meta?.key)old.set(meta.key,node);}
+  const occurrences=new Map();
+  const wanted=rows.map(row=>{
+    const a=row.article||row.group.primary,base=row.kind+"|"+a.id;
+    const occurrence=occurrences.get(base)||0;occurrences.set(base,occurrence+1);
+    const key=base+"|"+occurrence,existing=old.get(key),meta=feedRowMeta.get(existing);
+    const source=row.group||row.article,interests=row.kind==="paper"?pref.researchInterests:null;
+    // Cached snapshot objects and groups are immutable. Check object identity
+    // first and compare displayed content only if a refreshed object arrived.
+    if(existing&&meta.source===source&&meta.interests===interests){
+      refreshCardState(existing,row,meta);return existing;
+    }
+    const signature=feedRowSignature(row);
+    if(existing&&meta.signature===signature){
+      meta.source=source;meta.interests=interests;refreshCardState(existing,row,meta);return existing;
+    }
+    const node=row.kind==="paper"?paperCard(a):story(row.group||{primary:a,other:[]});
+    feedRowMeta.set(node,{key,signature,source,interests,saved:!!pref.saved[a.id],minute:Math.floor(Date.now()/60000)});return node;
+  });
+  const keep=new Set(wanted);
+  // The first paint or a completely different section can be inserted in one batch.
+  if(![...feed.children].some(node=>keep.has(node))){feed.replaceChildren(...wanted);return;}
+  for(const node of [...feed.children])if(!keep.has(node))feed.removeChild(node);
+  for(let i=0;i<wanted.length;i++){
+    if(feed.children[i]!==wanted[i])feed.insertBefore(wanted[i],feed.children[i]||null);
+  }
+}
+function renderResearchThemes(){
+  const themes=$("researchThemes"),tabs=researchTabs(),existing=[...themes.children];
+  if(existing.length!==tabs.length||existing.some((b,i)=>b.dataset.theme!==tabs[i][0]||b.textContent!==tabs[i][1])){
+    const left=themes.scrollLeft;
+    const buttons=tabs.map(([t,label])=>{
+      const b=el("button","theme-btn",label);b.type="button";b.dataset.theme=t;
+      b.addEventListener("click",()=>{researchTheme=t;limit=24;render();});return b;
+    });
+    themes.replaceChildren(...buttons);themes.scrollLeft=left;
+  }
+  for(const b of themes.children){
+    const active=b.dataset.theme===researchTheme;
+    b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));
+  }
+}
+function renderResearch(){
+  renderResearchThemes();
   $("researchSort").value=researchSort;
-  const results=paperResults(),feed=$("feed");feed.replaceChildren();
+  const results=paperResults(),feed=$("feed");
   const counts=results.length+" papers · "+research.papers.length+" indexed · Updated "+relativeDate(research.generatedAt);
   $("feedStatus").textContent=researchLoaded?counts+(researchLoading?" · Refreshing…":researchError?" · Refresh unavailable; showing saved index":researchFromCache?" · Cached":""):researchLoading?"Loading open-access literature…":researchError||"Research index not loaded";
   $("researchRefresh").disabled=researchLoading;
   $("researchRefresh").classList.toggle("is-refreshing",researchLoading);
   $("researchRefresh").setAttribute("aria-busy",String(researchLoading));
-  if(results.length)results.slice(0,limit).forEach(p=>feed.append(paperCard(p)));
-  else{
-    const empty=el("div","empty");
-    const msg=researchLoading?["Loading research papers…","The scholarly index is downloaded from this site."]:!research.papers.length?["Research index not available yet","The next collection will populate open-access papers."]:["No matching papers","Try broader keywords, edit your research interests in Settings, or select All papers."];
-    empty.append(el("h2","",msg[0]),el("p","",msg[1]));feed.append(empty);
-  }
+  const msg=researchLoading?["Loading research papers…","The scholarly index is downloaded from this site."]:!research.papers.length?["Research index not available yet","The next collection will populate open-access papers."]:["No matching papers","Try broader keywords, edit your research interests in Settings, or select All papers."];
+  reconcileFeed(feed,results.slice(0,limit).map(article=>({kind:"paper",article})),msg);
   $("more").hidden=results.length<=limit;$("more").textContent="Load more papers";
 }
 const RESEARCH_CACHE="newsreader-pwa-feeds-v1";
@@ -991,16 +1092,8 @@ function renderLatest(){
   $("feedStatus").textContent=[counts,pending?"Updating…":"",...warnings].filter(Boolean).join(" · ");
   $("more").textContent="Load more";
   $("more").hidden=items.length<=limit;
-  feed.replaceChildren();
-  if(items.length){
-    items.slice(0,limit).forEach(({kind,article},i)=>feed.append(kind==="paper"?paperCard(article):story({primary:article,other:[]},i)));
-  }else{
-    const empty=el("div","empty");
-    const message=pending?[includesResearch?"Checking for stories and papers…":"Checking the news…","One moment."]:["No matching items","Choose topics, edit your interests, or try another search."];
-    empty.append(el("h2","",message[0]),el("p","",message[1]));
-    if(!pending){const b=el("button","primary","Edit preferences");b.addEventListener("click",openSettings);empty.append(b);}
-    feed.append(empty);
-  }
+  const message=pending?[includesResearch?"Checking for stories and papers…":"Checking the news…","One moment."]:["No matching items","Choose topics, edit your interests, or try another search."];
+  reconcileFeed(feed,items.slice(0,limit),message,!pending);
 }
 function render(){
   // The delayed callback runs after the newly rendered feed is in the DOM.
@@ -1016,18 +1109,11 @@ function render(){
   if(inResearch){$("today").textContent="Open-access research";renderResearch();return;}
   if(page==="Latest"){renderLatest();return;}
   $("more").textContent="Load more stories";
-  const list=filtered(), groups=page==="Saved"?list.map(a=>({primary:a,other:[]})):clusters(list);
+  const list=filtered(), groups=page==="Saved"?list.map(a=>({primary:a,other:[]})):groupedNews(list);
   $("feedStatus").textContent=loading?"Loading headlines…":error?error:
     (page==="Saved"?list.length+" saved":groups.length+" stories · Updated "+relativeDate(data.generatedAt));
-  const feed=$("feed");feed.replaceChildren();
-  if(groups.length) groups.slice(0,limit).forEach((g,i)=>feed.append(story(g,i)));
-  else{
-    const empty=el("div","empty");
-    const message=loading?["Checking the news…","One moment."]:page==="Saved"?["Nothing saved yet","Use Save on any story to keep it here."]:!data.articles.length?["The first news update is pending","The scheduled collector will fill this reader as soon as the first feed snapshot is published."]:["No matching stories","Try another section or adjust your filters."];
-    empty.append(el("h2","",message[0]),el("p","",message[1]));
-    if(!loading&&page!=="Saved"&&data.articles.length){const b=el("button","primary","Edit preferences");b.addEventListener("click",openSettings);empty.append(b);}
-    feed.append(empty);
-  }
+  const feed=$("feed"),message=loading?["Checking the news…","One moment."]:page==="Saved"?["Nothing saved yet","Use Save on any story to keep it here."]:!data.articles.length?["The first news update is pending","The scheduled collector will fill this reader as soon as the first feed snapshot is published."]:["No matching stories","Try another section or adjust your filters."];
+  reconcileFeed(feed,groups.slice(0,limit).map(group=>({kind:"news",group})),message,!loading&&page!=="Saved"&&data.articles.length>0);
   $("more").hidden=groups.length<=limit;
 }
 function normalizeNewsSnapshot(d){

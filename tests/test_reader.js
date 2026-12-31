@@ -139,6 +139,73 @@ test("Latest refresh updates both shared snapshots only when Research is visible
     (async()=>{await ensurePageResearch();await refreshCurrentPage();pref.hiddenTabs=["Research"];await ensurePageResearch();await refreshCurrentPage();return calls.join("|");})()`);
   assert.equal(await result,"research cached|news|research refresh|news");
 });
+test("unchanged timeline reuses sorted results; query, preferences, dismissals and snapshots invalidate it",()=>{
+  assert.equal(run(`const base={summary:"",source:"X",title:"Dopamine news",topics:["Science"],publishedAt:"2026-12-31"};
+    data.articles=[{...base,id:"a"},{...base,id:"b",source:"Y"}];
+    const first=latestItems(),list=filtered();limit+=24;pref.saved.a=data.articles[0];
+    const reused=first===latestItems()&&list===filtered();
+    query="absent";const empty=latestItems().length===0;
+    query="";pref.disabled=["X"];const disabled=latestItems().map(x=>x.article.id).join("|")==="b";
+    pref.hidden=["b"];const dismissed=latestItems().length===0;
+    pref.disabled=[];pref.hidden=[];pref.weights.Science=0;const hiddenTopic=latestItems().length===0;
+    pref.weights.Science=1;data.articles=[{...base,id:"c"}];const refreshed=latestItems()[0].article.id==="c";
+    reused&&empty&&disabled&&dismissed&&hiddenTopic&&refreshed`),true);
+});
+test("topic filters and similar groups reuse results until the list changes",()=>{
+  assert.equal(run(`data.articles=[{id:"a",title:"News",source:"A",summary:"",topics:["Science"],publishedAt:"2026-12-31"}];
+    page="Science";const first=filtered(),groups=groupedNews(first);
+    page="World";const world=filtered();page="Science";const again=filtered();
+    pref.hidden.push("a");const after=filtered();
+    first===again&&groups===groupedNews(again)&&world.length===0&&after.length===0&&after!==first`),true);
+});
+test("feed reconciliation preserves unchanged cards, appends only new ones, and updates save state in place",()=>{
+  assert.equal(run(`let created=0;
+    function makeCard(a){
+      created++;const attrs={"aria-pressed":String(!!pref.saved[a.id])};
+      const button={children:[{textContent:"☆"},{textContent:"Save"}],classList:{toggle(){}},getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v};
+      const time={textContent:""};
+      return {id:a.id,title:a.title,button,time,querySelector:s=>s==="time"?time:button};
+    }
+    story=g=>makeCard(g.primary);paperCard=p=>makeCard(p);
+    const feed={children:[],replaceChildren(...nodes){this.children=nodes;},removeChild(n){this.children.splice(this.children.indexOf(n),1);},insertBefore(n,b){
+      const old=this.children.indexOf(n);if(old>=0)this.children.splice(old,1);
+      const at=b?this.children.indexOf(b):this.children.length;this.children.splice(at,0,n);}};
+    const base={summary:"",source:"X",title:"News",topics:["Science"],publishedAt:"2026-12-31"};
+    const a={...base,id:"a"},b={...base,id:"b"},c={...base,id:"c"};
+    const row=article=>({kind:"news",article});
+    reconcileFeed(feed,[row(a),row(b)]);const aNode=feed.children[0],bNode=feed.children[1];aNode.expanded=true;
+    reconcileFeed(feed,[row({...a}),row({...b}),row(c)]);
+    const append=created===3&&feed.children[0]===aNode&&feed.children[1]===bNode&&aNode.expanded;
+    pref.saved.a=a;reconcileFeed(feed,[row(a),row(b),row(c)]);
+    const saved=created===3&&feed.children[0]===aNode&&aNode.button.getAttribute("aria-pressed")==="true"&&aNode.button.children[1].textContent==="Saved";
+    reconcileFeed(feed,[row(c),row(a)]);const reorder=created===3&&feed.children[1]===aNode&&feed.children.length===2;
+    reconcileFeed(feed,[row(c),row({...a,title:"Updated headline"})]);const update=created===4&&feed.children[1]!==aNode&&feed.children[1].title==="Updated headline";
+    append&&saved&&reorder&&update`),true);
+});
+test("feed reconciliation updates cards when related coverage changes and keeps papers separate from news",()=>{
+  assert.equal(run(`let created=0;const make=a=>({id:a.id,querySelector:()=>null});
+    story=g=>{created++;return make(g.primary)};paperCard=p=>{created++;return make(p)};
+    const feed={children:[],replaceChildren(...n){this.children=n;},removeChild(n){this.children.splice(this.children.indexOf(n),1);},insertBefore(n,b){this.children.splice(b?this.children.indexOf(b):this.children.length,0,n);}};
+    const a={id:"a",title:"Story",source:"X",summary:"",topics:["Science"],publishedAt:"2026-12-31"},b={...a,id:"b",source:"Y"};
+    const row={kind:"news",group:{primary:a,other:[b]}};
+    reconcileFeed(feed,[row]);const first=feed.children[0];
+    reconcileFeed(feed,[{kind:"news",group:{primary:{...a},other:[{...b}]}}]);
+    const same=created===1&&feed.children[0]===first;
+    reconcileFeed(feed,[{kind:"news",group:{primary:a,other:[]}}]);const updated=created===2&&feed.children[0]!==first;
+    const p={...a,authors:"",journal:"Journal",terms:["dopamine"],citedBy:0};
+    reconcileFeed(feed,[{kind:"paper",article:p}]);const separate=created===3;
+    pref.researchInterests=[{name:"Different interest",keywords:"dopamine"}];
+    reconcileFeed(feed,[{kind:"paper",article:p}]);
+    same&&updated&&separate&&created===4`),true);
+});
+test("research theme tab controls keep identity and scroll position on selection",()=>{
+  assert.equal(run(`const themes={children:[],scrollLeft:83,replaceChildren(...nodes){this.children=nodes;}};
+    function button(){const attrs={},classes=new Set();return {dataset:{},textContent:"",classList:{toggle(k,v){if(v)classes.add(k);else classes.delete(k);}},setAttribute(k,v){attrs[k]=v;},addEventListener(){},attrs,classes};}
+    globalThis.document={getElementById:()=>themes,createElement:button};
+    renderResearchThemes();const original=[...themes.children];
+    researchTheme="All papers";renderResearchThemes();
+    original.every((b,i)=>themes.children[i]===b)&&themes.scrollLeft===83&&themes.children[0].attrs["aria-pressed"]==="true"&&themes.children[1].attrs["aria-pressed"]==="false"`),true);
+});
 test("legacy preferences remove For you, restore Latest, and retain topic order and hidden topics",()=>{
   assert.equal(run(`localStorage.setItem(KEY,JSON.stringify({tabOrder:["For you","DIY","Latest","Research","Science"],topicOrder:["DIY","Science"],weights:{Science:0,DIY:3},hiddenTabs:["Latest","Research"],keywords:"dopamine"}));
     pref=readPrefs();

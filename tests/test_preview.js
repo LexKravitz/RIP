@@ -90,13 +90,89 @@ function appContext(fetchImpl,saved=null,clipboard=null){
     return {tag,open:false,children:[],textContent:"",replaceChildren(...args){this.children=args;},append(x){this.children.push(x);},setAttribute(){},addEventListener(){},showModal(){this.open=true;},select(){},setSelectionRange(){},remove(){},focus(){}};
   }
   const context=vm.createContext({URL,Date,Intl,console,AbortController,setTimeout,clearTimeout,fetch:fetchImpl,
-    navigator:{clipboard},
-    document:{createElement:node,getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}},
+    navigator:{clipboard},window:{innerWidth:400,innerHeight:800},
+    document:{hidden:false,querySelector:()=>({getBoundingClientRect:()=>({bottom:100})}),createElement:node,getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}},
     localStorage:{getItem:()=>saved===null?null:JSON.stringify(saved),setItem(){}}});
   vm.runInContext(code,context);
   return {nodes,run:expr=>vm.runInContext(expr,context)};
 }
 const article={title:"Test article",summary:"An RSS summary",source:"Publisher",url:"https://www.npr.org/news",publishedAt:"2026-12-31"};
+function setVisibleHeadlines(c,entries){
+  c.run(`pref.previewPreload=true;
+    $("feed").querySelectorAll=()=>headlineCandidates;
+    var headlineCandidates=${JSON.stringify(entries)}.map(({article,rect})=>{
+      const anchor={getBoundingClientRect:()=>rect};previewArticles.set(anchor,article);return anchor;
+    });`);
+}
+const visibleRect={top:250,bottom:300,left:20,right:350,width:330,height:50};
+const previewResponse=()=>({ok:true,json:async()=>({ok:true,paragraphs:["Preloaded article text"],author:"Author"})});
+test("preloading is a local opt-in; old settings keep click-only privacy",()=>{
+  assert.equal(appContext(()=>{}).run("pref.previewPreload"),false);
+  assert.equal(appContext(()=>{},{previewPreload:true}).run("pref.previewPreload"),true);
+});
+test("only visible headlines below sticky navigation are preloaded, then open from memory",async()=>{
+  const urls=[];
+  const c=appContext(async(url,opts)=>{urls.push(JSON.parse(opts.body).url);assert.equal(opts.credentials,"omit");return previewResponse();});
+  setVisibleHeadlines(c,[
+    {article:{...article,url:"https://www.npr.org/covered"},rect:{...visibleRect,top:40,bottom:90}},
+    {article:{...article,url:"https://www.npr.org/offscreen"},rect:{...visibleRect,top:900,bottom:950}},
+    {article,rect:visibleRect}
+  ]);
+  await c.run("preloadVisiblePreview()");
+  assert.deepEqual(urls,[article.url]);
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(urls.length,1);
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,"Preloaded article text");
+  assert.equal(c.nodes.get("previewAuthor").textContent,"Author");
+});
+test("a tap during preload reuses its in-flight request instead of fetching twice",async()=>{
+  let complete,calls=0;
+  const c=appContext(async()=>{calls++;return new Promise(resolve=>{complete=resolve;});});
+  setVisibleHeadlines(c,[{article,rect:visibleRect}]);
+  const warm=c.run("preloadVisiblePreview()");
+  const click=c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(calls,1);
+  complete(previewResponse());
+  await Promise.all([warm,click]);
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,"Preloaded article text");
+});
+test("preload is paused on hidden pages, offline, data saver, modal, and opt-out",async()=>{
+  let calls=0;const c=appContext(async()=>{calls++;return previewResponse();});
+  setVisibleHeadlines(c,[{article,rect:visibleRect}]);
+  await c.run(`(async()=>{
+    document.hidden=true;await preloadVisiblePreview();document.hidden=false;
+    navigator.onLine=false;await preloadVisiblePreview();navigator.onLine=true;
+    navigator.connection={saveData:true};await preloadVisiblePreview();
+    navigator.connection={effectiveType:"2g"};await preloadVisiblePreview();navigator.connection=undefined;
+    $("settingsDialog").open=true;await preloadVisiblePreview();$("settingsDialog").open=false;
+    pref.previewPreload=false;await preloadVisiblePreview();pref.previewPreload=true;
+    pref.previewEnabled=false;await preloadVisiblePreview();
+  })()`);
+  assert.equal(calls,0);
+});
+test("preloads are bounded per minute and per tab session",async()=>{
+  let calls=0;const c=appContext(async()=>{calls++;return previewResponse();});
+  setVisibleHeadlines(c,[{article,rect:visibleRect}]);
+  await c.run("preloadCount=PRELOAD_SESSION_MAX;preloadVisiblePreview()");
+  await c.run("preloadCount=0;preloadTimes=Array(PRELOAD_MINUTE_MAX).fill(Date.now());preloadVisiblePreview()");
+  assert.equal(calls,0);
+});
+test("preload failures remain silent and tapping retries normally",async()=>{
+  let calls=0;const c=appContext(async()=>{if(++calls===1)throw Error("network");return previewResponse();});
+  setVisibleHeadlines(c,[{article,rect:visibleRect}]);
+  await c.run("preloadVisiblePreview()");
+  assert.equal(c.nodes.get("previewDialog").open,false);
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(calls,2);
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,"Preloaded article text");
+});
+test("preview cache is bounded, expires, and is cleared when previews are disabled",()=>{
+  const c=appContext(()=>{});
+  assert.equal(c.run(`for(let i=0;i<50;i++)rememberPreview("key"+i,{paragraphs:["text"]});
+    previewCache.size===PREVIEW_CACHE_MAX&&!previewCache.has("key0")`),true);
+  assert.equal(c.run('previewCache.get("key49").expires=Date.now()-1;cachedPreview("key49")'),null);
+  assert.equal(c.run('pref.previewEnabled=false;updatePreviewPreloadSettings();previewCache.size'),0);
+});
 test("opening headline uses local excerpt without Worker",async()=>{
   const c=appContext(()=>{throw Error("must not fetch");});
   await c.run("pref.previewEnabled=false;openPreview("+JSON.stringify(article)+")");
@@ -321,3 +397,4 @@ test("inline related-story labels never discard subsequent article prose",()=>{
   assert.ok(result.paragraphs.includes(continuation));
   assert.ok(result.paragraphs.includes("That's all."));
 });
+

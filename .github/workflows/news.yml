@@ -1,4 +1,4 @@
-name: Refresh and publish NewsReader
+name: Refresh and publish Untracked News
 
 on:
   push:

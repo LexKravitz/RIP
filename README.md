@@ -12,11 +12,11 @@ A personal, privacy-first news reader. No account, ads, analytics, cookies, thir
 
 ## Install on a phone
 
-Choose **Install shortcut** at the top of Settings, or open https://lexkravitz.github.io/NewsReader/?install=1 for installation instructions. Compatible browsers show their own native install prompt. Firefox on Android uses its Install or Add to Home screen menu; iOS browsers use the Share menu if installation is supported. Users remain in their current browser. The manifest and original app icons provide a standalone web app. A scoped service worker caches only public app assets and previously downloaded feed snapshots for offline access; no personal preferences are uploaded. Opening publisher articles still requires a connection.
+Choose **Install shortcut** at the top of Settings, or open https://lexkravitz.github.io/UntrackedNews/?install=1 for installation instructions. Compatible browsers show their own native install prompt. Firefox on Android uses its Install or Add to Home screen menu; iOS browsers use the Share menu if installation is supported. Users remain in their current browser. The manifest and original app icons provide a standalone web app. A scoped service worker caches only public app assets and previously downloaded feed snapshots for offline access; no personal preferences are uploaded. Opening publisher articles still requires a connection.
 
 ## Deploy
 
-In the repository settings, choose **Pages → Build and deployment → Source → GitHub Actions**. Then run the **Refresh and publish NewsReader** workflow (or push to main). It updates at roughly hourly intervals, subject to GitHub Actions scheduling and inactivity policies.
+In the repository settings, choose **Pages → Build and deployment → Source → GitHub Actions**. Then run the **Refresh and publish Untracked News** workflow (or push to main). It updates at roughly hourly intervals, subject to GitHub Actions scheduling and inactivity policies.
 
 ## Run locally
 

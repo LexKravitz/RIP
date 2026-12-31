@@ -18,7 +18,7 @@ function worker(){
   const handlers={},stored=new Map();
   const cache={match:async key=>stored.get(key),put:async(key,value)=>{stored.set(key,value);},addAll:async()=>{}};
   let network=async()=>new Response("feed");
-  const scope="https://example.test/NewsReader/";
+  const scope="https://example.test/UntrackedNews/";
   const ctx={URL,Request,Response,fetch:(request)=>network(request),caches:{open:async()=>cache,match:async key=>stored.get(key)},
     self:{registration:{scope},addEventListener:(name,fn)=>{handlers[name]=fn;}}};
   vm.runInNewContext(read("sw.js"),ctx);
@@ -29,21 +29,21 @@ test("service worker does not intercept unrelated projects, publishers, or nonpu
   const w=worker();
   assert.equal(w.request("https://publisher.test/article","navigate"),undefined);
   assert.equal(w.request("https://example.test/OtherApp/","navigate"),undefined);
-  assert.equal(w.request("https://example.test/NewsReader/feed.json?private=1"),undefined);
-  assert.equal(w.request("https://example.test/NewsReader/feed.json","cors","POST"),undefined);
+  assert.equal(w.request("https://example.test/UntrackedNews/feed.json?private=1"),undefined);
+  assert.equal(w.request("https://example.test/UntrackedNews/feed.json","cors","POST"),undefined);
 });
 test("shared snapshots use network first and a cached copy offline",async()=>{
-  const w=worker(),url="https://example.test/NewsReader/feed.json";
+  const w=worker(),url="https://example.test/UntrackedNews/feed.json";
   assert.equal(await (await w.request(url)).text(),"feed");
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(url)).text(),"feed");
 });
 test("versioned app shell falls back locally for install link navigation",async()=>{
-  const w=worker(),home="https://example.test/NewsReader/";
+  const w=worker(),home="https://example.test/UntrackedNews/";
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=6","style.css?v=6","install.js?v=6"]){
+  for(const asset of ["app.js?v=7","style.css?v=7","install.js?v=7"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });

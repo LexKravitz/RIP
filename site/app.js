@@ -4,15 +4,15 @@ const UTILITY_TABS=["Research","My keywords","Saved"];
 const ALL_TABS=["Latest","Research","My keywords",...TOPICS,"Saved"];
 const DISPLAY = {"US":"U.S."};
 const KEY = "newsreader.preferences.v1";
-// Set the public endpoint after deploying worker/preview.mjs. An empty value keeps RSS previews local.
-const DEFAULT_PREVIEW_WORKER = "";
+// Public preview endpoint. Only contacted on explicit headline clicks.
+const DEFAULT_PREVIEW_WORKER = "https://untracked-preview.lex-kravitz.workers.dev/preview";
 const STARTER_RESEARCH = [
   {name:"Dopamine",keywords:"dopamine, dopaminergic, D1R, D2R, mesolimbic"},
   {name:"Basal ganglia",keywords:"basal ganglia, striatum, striatal, nucleus accumbens, ventral pallidum, globus pallidus, substantia nigra, nigrostriatal"},
   {name:"Feeding & obesity",keywords:"feeding, obesity, obese, food intake, food reward, appetite, high-fat diet, overeating, adiposity, satiety, hunger"},
   {name:"Mouse studies",keywords:"mouse, mice, murine"}
 ];
-const DEFAULT = {previewWorker:DEFAULT_PREVIEW_WORKER,researchInterests:STARTER_RESEARCH,topicOrder:TOPICS,tabOrder:ALL_TABS,hiddenTabs:[],weights:{Science:4,Neuroscience:4,AI:4,Technology:4,DIY:3,Privacy:2,World:2,US:2,"St. Louis":3},keywords:"",ignored:"",disabled:[],hidden:[],saved:{},theme:"dark",themeVersion:2};
+const DEFAULT = {previewEnabled:true,previewWorker:DEFAULT_PREVIEW_WORKER,researchInterests:STARTER_RESEARCH,topicOrder:TOPICS,tabOrder:ALL_TABS,hiddenTabs:[],weights:{Science:4,Neuroscience:4,AI:4,Technology:4,DIY:3,Privacy:2,World:2,US:2,"St. Louis":3},keywords:"",ignored:"",disabled:[],hidden:[],saved:{},theme:"dark",themeVersion:2};
 const $ = id => document.getElementById(id);
 const el = (tag, cls, txt) => {
   const n=document.createElement(tag); if(cls) n.className=cls; if(txt!==undefined) n.textContent=txt; return n;
@@ -26,7 +26,8 @@ function readPrefs(){
     result.topicOrder=normalizeTopicOrder(p.topicOrder);
     result.tabOrder=normalizeTabOrder(p.tabOrder,result.topicOrder);
     result.hiddenTabs=normalizeHiddenTabs(p.hiddenTabs);
-    if(typeof p.previewWorker==="string")result.previewWorker=normalizePreviewWorker(p.previewWorker);
+    if(typeof p.previewEnabled==="boolean")result.previewEnabled=p.previewEnabled;
+    if(typeof p.previewWorker==="string")result.previewWorker=normalizePreviewWorker(p.previewWorker)||DEFAULT_PREVIEW_WORKER;
     for(const k of ["keywords","ignored"]) if(typeof p[k]==="string") result[k]=p[k].slice(0,1000);
     for(const k of ["disabled","hidden"]) if(Array.isArray(p[k])) result[k]=p[k].filter(x=>typeof x==="string").slice(-1500);
     if(p.saved&&typeof p.saved==="object"&&!Array.isArray(p.saved)) {
@@ -192,9 +193,10 @@ async function openPreview(a){
   const summary=a.summary||"No excerpt was supplied by the publisher. Open the full page to read it.";
   previewParagraphs(body,[summary]);
   $("previewScroll").scrollTop=0;
-  status.textContent=pref.previewWorker?"Loading text preview…":"Publisher-provided preview";
+  const useWorker=pref.previewEnabled&&pref.previewWorker;
+  status.textContent=useWorker?"Loading text preview…":"Publisher-provided preview";
   if(!dialog.open)dialog.showModal();
-  if(!pref.previewWorker)return;
+  if(!useWorker)return;
   const controller=new AbortController();previewRequest=controller;
   const timeout=setTimeout(()=>controller.abort(),12000);
   try{
@@ -593,7 +595,8 @@ function openSettings(){
   }
   setInterestRows(pref.researchInterests);
   $("keywords").value=pref.keywords;$("ignored").value=pref.ignored;$("theme").value=pref.theme;
-  $("previewWorker").value=pref.previewWorker;$("previewWorker").setCustomValidity("");
+  $("previewEnabled").checked=pref.previewEnabled;
+  $("previewWorker").value=pref.previewWorker===DEFAULT_PREVIEW_WORKER?"":pref.previewWorker;$("previewWorker").setCustomValidity("");
   const source=$("sources");source.replaceChildren();
   for(const name of [...new Set(data.sources.map(s=>s.name))].sort()){
     const row=el("label","source-row"),c=el("input");c.type="checkbox";c.checked=!pref.disabled.includes(name);c.dataset.publisher=name;row.append(el("span","",name),c);source.append(row);
@@ -604,7 +607,8 @@ function openSettings(){
 function saveSettings(){
   const rawWorker=$("previewWorker").value.trim(),worker=normalizePreviewWorker(rawWorker);
   if(rawWorker&&!worker){$("previewWorker").closest("details").open=true;$("previewWorker").setCustomValidity("Enter the HTTPS untracked-preview.<account>.workers.dev address.");$("previewWorker").reportValidity();return;}
-  pref.previewWorker=worker;
+  pref.previewWorker=worker||DEFAULT_PREVIEW_WORKER;
+  pref.previewEnabled=$("previewEnabled").checked;
   for(const n of $("weights").querySelectorAll("input"))pref.weights[n.dataset.topic]=n.checked?Math.max(1,pref.weights[n.dataset.topic]):0;
   pref.topicOrder=normalizeTopicOrder(weightOrder($("weights")));
   pref.tabOrder=normalizeTabOrder(pref.tabOrder,pref.topicOrder);

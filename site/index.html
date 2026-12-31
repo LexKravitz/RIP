@@ -11,11 +11,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Untracked News">
-  <link rel="manifest" href="manifest.webmanifest?v=11">
+  <link rel="manifest" href="manifest.webmanifest?v=12">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png">
   <title>Untracked News</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <header class="topbar">
@@ -67,9 +67,12 @@
     <div id="sources" class="sources"></div>
     <h3>Appearance</h3>
     <label for="theme">Theme</label><select id="theme" class="field"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select>
-    <details class="preview-setup"><summary>Text preview setup</summary>
-      <label for="previewWorker">Preview Worker (optional)</label><input id="previewWorker" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://untracked-preview.your-account.workers.dev">
-      <p class="hint">Leave blank for local RSS previews. <a href="https://github.com/LexKravitz/UntrackedNews/blob/main/worker/README.md" target="_blank" rel="noopener noreferrer">Set up a free Worker ↗</a>. The article URL is sent only when you open a preview.</p>
+    <h3>Text previews</h3>
+    <label class="utility-tab"><input id="previewEnabled" type="checkbox" checked><span>Fetch text previews when I open headlines</span></label>
+    <p class="hint">Turn off to use only local RSS excerpts.</p>
+    <details class="preview-setup"><summary>Advanced: preview service</summary>
+      <label for="previewWorker">Custom preview Worker (optional)</label><input id="previewWorker" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://untracked-preview.your-account.workers.dev">
+      <p class="hint">Leave blank to use the app’s free default service. <a href="https://github.com/LexKravitz/UntrackedNews/blob/main/worker/README.md" target="_blank" rel="noopener noreferrer">Set up a free Worker ↗</a>. The article URL is sent only when you open a preview.</p>
     </details>
     <p class="hint"><a href="https://github.com/LexKravitz/UntrackedNews" target="_blank" rel="noopener noreferrer">Open-source project ↗</a></p>
     <div class="reset-row"><button id="reset" class="text-btn danger">Reset local preferences and saved stories</button></div>
@@ -84,7 +87,7 @@
     <h3>Free-to-read sources only</h3>
     <p>Untracked News uses a curated publisher allowlist and excludes obvious subscriber-only items and links to outside domains. The optional text preview retrieves limited excerpts from public pages, respecting access restrictions and skipping paywall signals. It never bypasses paywalls. Access policies can change: if a source starts charging, disable it in Settings.</p>
     <h3>What happens when you open a story?</h3>
-    <p>A headline opens a local preview. If a preview Worker is configured, the article URL is sent to that Worker so it can retrieve a text excerpt. It does not store article requests or reading histories, send browser cookies to publishers, or load page scripts or images. Cloudflare may still process network metadata. The full-page link goes directly to the publisher without a referrer; publishers and hosting providers may log their own traffic.</p>
+    <p>A headline opens a preview. By default, the article URL is sent to a Cloudflare Worker only when you open it, so the Worker can retrieve a text excerpt. Turn off text previews in Settings to use only local RSS excerpts. It does not store article requests or reading histories, send browser cookies to publishers, or load page scripts or images. Cloudflare may still process network metadata. The full-page link goes directly to the publisher without a referrer; publishers and hosting providers may log their own traffic.</p>
     <h3>Research search</h3>
     <p>The Research tab searches a shared index of open-access papers collected from Europe PMC using fixed collection queries. Your custom research topics are saved on this device and matched locally. It searches titles, authors, journals and abstract terms. It is not a search of every scholarly paper, and your queries are never sent to Europe PMC. Full text opens in PubMed Central.</p>
     <h3>Chronological news</h3>
@@ -123,7 +126,7 @@
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=11"></script>
-<script src="install.js?v=11"></script>
+<script src="app.js?v=12"></script>
+<script src="install.js?v=12"></script>
 </body>
 </html>

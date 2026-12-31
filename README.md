@@ -23,7 +23,7 @@ Open the app in your usual browser, go to Settings, and select **Install shortcu
 
 Your settings, keyword searches, saved stories, and dismissals stay on your device. Everyone gets the same public list of headlines. There are no analytics scripts, tracking cookies, remotely loaded ads, or personalized recommendations.
 
-The optional text-preview service sends the selected article URL to a Cloudflare Worker only when you open a preview. It does not keep a reading history or send your browser cookies to the publisher. Cloudflare and other hosting infrastructure may still process network metadata. The original publisher's privacy policies apply when you visit its page.
+The text-preview service sends the selected article URL to a Cloudflare Worker only when you open a preview. It is enabled by default; switch it off in Settings to use only local RSS excerpts. It does not keep a reading history or send your browser cookies to the publisher. Cloudflare and other hosting infrastructure may still process network metadata. The original publisher's privacy policies apply when you visit its page.
 
 The app collects headlines from a curated list of generally free-to-read publishers. It does not bypass paywalls. If a preview isn't available, you'll see the publisher-provided excerpt and can decide whether to open the original. Research uses a limited, regularly refreshed open-access index, not the entire scholarly literature.
 

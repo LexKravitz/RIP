@@ -84,21 +84,21 @@ test("oversize requests/responses are rejected",async()=>{
 });
 const app=fs.readFileSync(path.join(__dirname,"../site/app.js"),"utf8");
 const code=app.slice(0,app.indexOf('$("refresh").addEventListener'));
-function appContext(fetchImpl){
+function appContext(fetchImpl,saved=null){
   const nodes=new Map();
   function node(tag=""){
     return {tag,open:false,children:[],textContent:"",replaceChildren(...args){this.children=args;},append(x){this.children.push(x);},setAttribute(){},addEventListener(){},showModal(){this.open=true;}};
   }
   const context=vm.createContext({URL,Date,Intl,console,AbortController,setTimeout,clearTimeout,fetch:fetchImpl,
     document:{createElement:node,getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}},
-    localStorage:{getItem:()=>null,setItem(){}}});
+    localStorage:{getItem:()=>saved===null?null:JSON.stringify(saved),setItem(){}}});
   vm.runInContext(code,context);
   return {nodes,run:expr=>vm.runInContext(expr,context)};
 }
 const article={title:"Test article",summary:"An RSS summary",source:"Publisher",url:"https://www.npr.org/news",publishedAt:"2026-12-31"};
 test("opening headline uses local excerpt without Worker",async()=>{
   const c=appContext(()=>{throw Error("must not fetch");});
-  await c.run("openPreview("+JSON.stringify(article)+")");
+  await c.run("pref.previewEnabled=false;openPreview("+JSON.stringify(article)+")");
   assert.equal(c.nodes.get("previewDialog").open,true);
   assert.equal(c.nodes.get("previewTitle").textContent,article.title);
   assert.equal(c.nodes.get("previewBody").children[0].textContent,article.summary);
@@ -127,4 +127,25 @@ test("preview configuration refuses arbitrary hosts and paths",()=>{
   const c=appContext(()=>{});
   for(const value of ["https://evil.example","https://untracked-preview.test.workers.dev.evil.example","https://untracked-preview.test.workers.dev/path","http://untracked-preview.test.workers.dev","https://foo.test.workers.dev","https://untracked-preview.test.workers.dev/?key=abc"])assert.equal(c.run("normalizePreviewWorker("+JSON.stringify(value)+")"),"");
   assert.equal(c.run("normalizePreviewWorker("+JSON.stringify(base)+")"),base+"/preview");
+});
+
+test("default Worker is active for new users and old unconfigured preferences",()=>{
+  for(const saved of [null,{}, {previewWorker:""}]){
+    const c=appContext(()=>{},saved);
+    assert.equal(c.run("pref.previewWorker"),"https://untracked-preview.lex-kravitz.workers.dev/preview");
+    assert.equal(c.run("pref.previewEnabled"),true);
+  }
+});
+test("explicit RSS-only opt-out and custom Worker survive reload",()=>{
+  const c=appContext(()=>{},{previewEnabled:false,previewWorker:base});
+  assert.equal(c.run("pref.previewEnabled"),false);
+  assert.equal(c.run("pref.previewWorker"),base+"/preview");
+});
+test("new default sends no requests until a headline is opened",async()=>{
+  let calls=0;
+  const c=appContext(async (url,opts)=>{calls++;assert.equal(url,"https://untracked-preview.lex-kravitz.workers.dev/preview");return {ok:true,json:async()=>({ok:true,paragraphs:["A real excerpt"]})};});
+  assert.equal(calls,0);
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(calls,1);
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,"A real excerpt");
 });

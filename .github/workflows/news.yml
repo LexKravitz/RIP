@@ -1,0 +1,47 @@
+name: Refresh and publish NewsReader
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: newsreader-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .feed-cache
+          key: newsreader-feed-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            newsreader-feed-v1-
+      - name: Test feed collector
+        run: |
+          python3 -m unittest discover -s tests -v
+          node --test tests/test_reader.js
+          node --check site/app.js
+      - name: Collect public news
+        run: python3 scripts/update_feed.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

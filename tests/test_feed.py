@@ -1,0 +1,46 @@
+import unittest
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+from update_feed import parse_feed, clean_url, merge_articles, excerpt
+
+NOW=datetime(2026,12,31,tzinfo=timezone.utc)
+SOURCE={"id":"test","name":"Test News","feed":"https://example.org/feed","hosts":["example.org"],"topics":["Science"]}
+def rss(items):
+    return ("<rss version='2.0'><channel>"+items+"</channel></rss>").encode()
+def item(title, url, description="Interesting brain research.", date="Wed, 30 Dec 2026 12:00:00 GMT", extra=""):
+    return f"<item><title>{title}</title><link>{url}</link><description>{description}</description><pubDate>{date}</pubDate>{extra}</item>"
+class FeedTests(unittest.TestCase):
+    def test_rss_and_cleaning(self):
+        a=parse_feed(rss(item("Neurons in a new study","https://www.example.org/story?utm_source=abc&amp;id=7#section")),SOURCE,NOW)
+        self.assertEqual(len(a),1)
+        self.assertEqual(a[0]["url"],"https://www.example.org/story?id=7")
+        self.assertIn("Neuroscience",a[0]["topics"])
+    def test_deny_outside_domains_and_paid_items(self):
+        a=parse_feed(rss(item("Out of domain article","https://example.org.evil.test/story")+item("Subscriber-only article","https://example.org/story")+item("Paid test article","https://example.org/story2",extra="<isAccessibleForFree>false</isAccessibleForFree>")),SOURCE,NOW)
+        self.assertEqual(a,[])
+    def test_atom(self):
+        a=parse_feed(b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>AI research arrives</title><link rel="alternate" href="https://example.org/story"/><published>2026-12-29T00:00:00Z</published><summary type="html">&lt;b&gt;A result&lt;/b&gt;</summary></entry></feed>',SOURCE,NOW)
+        self.assertEqual(len(a),1);self.assertIn("AI",a[0]["topics"]);self.assertEqual(a[0]["summary"],"A result")
+    def test_stale_or_undated(self):
+        self.assertEqual(parse_feed(rss(item("Very old article","https://example.org/story",date="2025-01-01") + item("Undated news","https://example.org/story2",date="")),SOURCE,NOW),[])
+    def test_nonhttps_unsafe_links(self):
+        self.assertIsNone(clean_url("javascript:alert(1)",["example.org"],SOURCE["feed"]))
+        self.assertIsNone(clean_url("https://example.org:9999/story",["example.org"],SOURCE["feed"]))
+        self.assertIsNone(clean_url("https://user@example.org/story",["example.org"],SOURCE["feed"]))
+    def test_merge_dedupe(self):
+        a=parse_feed(rss(item("Neurons in a new study","https://example.org/story")),SOURCE,NOW)[0]
+        b={**a,"topics":["Technology"]}
+        result=merge_articles([a],[b],{"test":SOURCE},NOW)
+        self.assertEqual(len(result),1)
+        self.assertIn("Science",result[0]["topics"])
+        self.assertIn("Technology",result[0]["topics"])
+    def test_short_excerpt(self):
+        result=excerpt("<p>Hi</p><script>hidden()</script><p>"+"word "*100+"</p>")
+        self.assertLessEqual(len(result),181)
+        self.assertNotIn("hidden",result)
+    def test_entity_rejected(self):
+        with self.assertRaises(ValueError):parse_feed(b'<!DOCTYPE rss [<!ENTITY a "secret">]><rss/>',SOURCE,NOW)
+if __name__=="__main__":
+    unittest.main()

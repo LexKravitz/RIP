@@ -1,0 +1,199 @@
+[
+  {
+    "id": "npr-national",
+    "name": "NPR",
+    "section": "U.S. news",
+    "feed": "https://feeds.npr.org/1003/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [
+      "US"
+    ]
+  },
+  {
+    "id": "npr-world",
+    "name": "NPR",
+    "section": "World",
+    "feed": "https://feeds.npr.org/1004/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [
+      "World"
+    ]
+  },
+  {
+    "id": "npr-science",
+    "name": "NPR",
+    "section": "Science",
+    "feed": "https://feeds.npr.org/1007/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [
+      "Science"
+    ]
+  },
+  {
+    "id": "npr-tech",
+    "name": "NPR",
+    "section": "Technology",
+    "feed": "https://feeds.npr.org/1019/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [
+      "Technology"
+    ]
+  },
+  {
+    "id": "guardian-us",
+    "name": "The Guardian",
+    "section": "U.S. news",
+    "feed": "https://www.theguardian.com/us-news/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [
+      "US"
+    ]
+  },
+  {
+    "id": "guardian-world",
+    "name": "The Guardian",
+    "section": "World",
+    "feed": "https://www.theguardian.com/world/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [
+      "World"
+    ]
+  },
+  {
+    "id": "guardian-tech",
+    "name": "The Guardian",
+    "section": "Technology",
+    "feed": "https://www.theguardian.com/technology/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [
+      "Technology"
+    ]
+  },
+  {
+    "id": "quanta",
+    "name": "Quanta Magazine",
+    "section": "Science",
+    "feed": "https://www.quantamagazine.org/feed/",
+    "hosts": [
+      "quantamagazine.org"
+    ],
+    "topics": [
+      "Science"
+    ]
+  },
+  {
+    "id": "sciencedaily-mind",
+    "name": "ScienceDaily",
+    "section": "Mind & brain",
+    "feed": "https://www.sciencedaily.com/rss/mind_brain.xml",
+    "hosts": [
+      "sciencedaily.com"
+    ],
+    "topics": [
+      "Science",
+      "Neuroscience"
+    ]
+  },
+  {
+    "id": "sciencedaily-science",
+    "name": "ScienceDaily",
+    "section": "Top science",
+    "feed": "https://www.sciencedaily.com/rss/top/science.xml",
+    "hosts": [
+      "sciencedaily.com"
+    ],
+    "topics": [
+      "Science"
+    ]
+  },
+  {
+    "id": "hackaday",
+    "name": "Hackaday",
+    "section": "DIY & engineering",
+    "feed": "https://hackaday.com/feed/",
+    "hosts": [
+      "hackaday.com"
+    ],
+    "topics": [
+      "Technology",
+      "DIY"
+    ]
+  },
+  {
+    "id": "register",
+    "name": "The Register",
+    "section": "Technology",
+    "feed": "https://www.theregister.com/headlines.atom",
+    "hosts": [
+      "theregister.com",
+      "theregister.co.uk"
+    ],
+    "topics": [
+      "Technology"
+    ]
+  },
+  {
+    "id": "eff",
+    "name": "Electronic Frontier Foundation",
+    "section": "Digital rights",
+    "feed": "https://www.eff.org/rss/updates.xml",
+    "hosts": [
+      "eff.org"
+    ],
+    "topics": [
+      "Technology",
+      "Privacy"
+    ]
+  },
+  {
+    "id": "mo-independent",
+    "name": "Missouri Independent",
+    "section": "Missouri",
+    "feed": "https://missouriindependent.com/feed/",
+    "hosts": [
+      "missouriindependent.com"
+    ],
+    "topics": [
+      "St. Louis",
+      "US"
+    ]
+  },
+  {
+    "id": "nextstl",
+    "name": "nextSTL",
+    "section": "St. Louis development",
+    "feed": "https://nextstl.com/feed/",
+    "hosts": [
+      "nextstl.com"
+    ],
+    "topics": [
+      "St. Louis"
+    ]
+  },
+  {
+    "id": "ksdk-local",
+    "name": "KSDK",
+    "section": "St. Louis local news",
+    "feed": "https://www.ksdk.com/feeds/syndication/rss/news/local",
+    "hosts": [
+      "ksdk.com"
+    ],
+    "topics": [
+      "St. Louis"
+    ]
+  }
+]

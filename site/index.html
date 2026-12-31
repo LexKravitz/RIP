@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="A personal news reader for public, free-to-read stories. No tracking.">
+  <title>NewsReader</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="top-inner">
+    <a class="brand" href="./" aria-label="NewsReader home"><span class="mark" aria-hidden="true">N.</span><span>NewsReader</span></a>
+    <div class="top-actions">
+      <span class="privacy"><span class="green-dot"></span> No tracking</span>
+      <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
+      <button class="icon-btn" id="settings" aria-label="Settings" title="Settings">⚙</button>
+    </div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <nav id="navigation" aria-label="News sections"></nav>
+    <div class="side-foot"><button class="text-btn" id="about">Privacy & sources</button><p id="sourceCount"></p></div>
+  </aside>
+  <main id="main">
+    <div class="heading">
+      <div>
+        <div class="eyebrow" id="today"></div>
+        <h1 id="pageTitle">For you</h1>
+        <p class="subtitle" id="pageSubtitle">News selected using your interests, not your clicks.</p>
+      </div>
+      <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Filter stories" aria-label="Filter stories" autocomplete="off"></div>
+    </div>
+    <div class="feed-bar">
+      <div id="feedStatus" role="status">Loading the latest headlines…</div>
+      <button class="text-btn" id="tune">Tune your feed</button>
+    </div>
+    <section id="feed" aria-label="Articles" aria-live="polite"></section>
+    <button id="more" class="more" hidden>Load more stories</button>
+  </main>
+  <aside class="digest" aria-label="Reader information">
+    <section class="panel interest-panel">
+      <div class="panel-title"><h2>Your interests</h2><button class="text-btn" id="editInterests">Edit</button></div>
+      <div id="interestOverview"></div>
+    </section>
+    <section class="panel privacy-panel">
+      <div class="panel-title"><h2>A quieter way to read.</h2></div>
+      <p>Free-to-read sources. No engagement algorithm. No accounts. Your selections never leave this browser.</p>
+      <button class="text-btn" id="learnPrivacy">How it works →</button>
+    </section>
+  </aside>
+</div>
+<dialog id="settingsDialog" class="dialog">
+  <div class="dialog-head"><div><h2>Make it your own</h2><p>Everything here is stored only on this device.</p></div><button id="closeSettings" class="icon-btn" aria-label="Close settings">×</button></div>
+  <div class="dialog-scroll">
+    <h3>Prioritize topics</h3><p class="hint">Set 0 to leave a topic out of For you, or 5 to give it more weight.</p>
+    <div id="weights" class="weights"></div>
+    <h3>Words that matter to you</h3>
+    <label for="keywords">Show me more of</label><input id="keywords" class="field" placeholder="e.g. neuroscience, robotics, urban design" autocomplete="off"><p class="hint">Separate words or phrases with commas.</p>
+    <label for="ignored">Show me less of (exclude matching stories)</label><input id="ignored" class="field" placeholder="e.g. celebrity, sports betting" autocomplete="off">
+    <h3>Publishers</h3><p class="hint">Only allowlisted free-to-read sources are collected. Turn off any publisher you don't want to see.</p>
+    <div id="sources" class="sources"></div>
+    <h3>Appearance</h3>
+    <label for="theme">Theme</label><select id="theme" class="field"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    <div class="reset-row"><button id="reset" class="text-btn danger">Reset local preferences and saved stories</button></div>
+  </div>
+  <div class="dialog-foot"><button class="primary" id="saveSettings">Done</button></div>
+</dialog>
+<dialog id="privacyDialog" class="dialog">
+  <div class="dialog-head"><div><h2>Private by design</h2><p>The reader, not an ad network.</p></div><button class="icon-btn" id="closePrivacy" aria-label="Close privacy information">×</button></div>
+  <div class="dialog-scroll privacy-copy">
+    <h3>No personal feed on a server</h3>
+    <p>A scheduled GitHub Action collects public RSS/Atom feeds. Everyone receives the same static list of headlines. Your topic weights, keywords, saved stories and explicit dismissals stay in local browser storage. No third-party scripts, images, ads, analytics, cookies, or click tracking.</p>
+    <h3>Free-to-read sources only</h3>
+    <p>NewsReader uses a curated publisher allowlist and excludes obvious subscriber-only items and links to outside domains. It does not retrieve full articles or bypass paywalls. Access policies can change: if a source starts charging, disable it in Settings.</p>
+    <h3>What happens when you open a story?</h3>
+    <p>Links go directly to the publisher, with common tracking parameters removed and referrer sharing disabled. Publishers and GitHub's hosting infrastructure may still record traffic. Your browser's own privacy settings apply.</p>
+    <h3>How recommendations work</h3>
+    <p>For you ranks articles with explicit topic weights, keyword matches and recency, then mixes publishers. It groups similar headlines approximately. It never learns from what you open or how long you read.</p>
+    <h3>Feed status</h3><div id="statusList" class="sources"></div>
+    <p><a href="https://github.com/LexKravitz/NewsReader" target="_blank" rel="noopener noreferrer">View the open-source code ↗</a></p>
+  </div>
+</dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

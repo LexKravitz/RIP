@@ -180,6 +180,22 @@ function previewLink(a,label,cls){
 }
 let previewRequest=null;
 function stopPreview(){if(previewRequest){previewRequest.abort();previewRequest=null;}}
+function previewBackdropHit(dialog,event){
+  if(event.target!==dialog)return false;
+  const r=dialog.getBoundingClientRect();
+  return event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom;
+}
+function wirePreviewDismiss(dialog){
+  // Native closedby="any" handles light-dismiss/platform back when supported.
+  // This fallback also works when a browser implements dialog but not closedby.
+  let beganOutside=false;
+  dialog.addEventListener("pointerdown",e=>{beganOutside=previewBackdropHit(dialog,e);});
+  dialog.addEventListener("pointercancel",()=>{beganOutside=false;});
+  dialog.addEventListener("click",e=>{
+    if(dialog.open&&beganOutside&&previewBackdropHit(dialog,e))dialog.close();
+    beganOutside=false;
+  });
+}
 function previewParagraphs(body,paragraphs){
   body.replaceChildren();for(const para of paragraphs)body.append(el("p","",para));
 }
@@ -643,7 +659,8 @@ $("about").addEventListener("click",openPrivacy);
 $("closeSettings").addEventListener("click",()=>$("settingsDialog").close());
 $("previewWorker").addEventListener("input",()=>$("previewWorker").setCustomValidity(""));
 $("closePreview").addEventListener("click",()=>$("previewDialog").close());
-$("previewDialog").addEventListener("close",stopPreview);
+wirePreviewDismiss($("previewDialog"));
+$("previewDialog").addEventListener("close",()=>{if(!$("previewDialog").open)stopPreview();});
 $("closePrivacy").addEventListener("click",()=>$("privacyDialog").close());
 $("saveSettings").addEventListener("click",saveSettings);
 $("more").addEventListener("click",()=>{limit+=24;render();});

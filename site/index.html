@@ -11,16 +11,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Untracked News">
-  <link rel="manifest" href="manifest.webmanifest?v=12">
+  <link rel="manifest" href="manifest.webmanifest?v=13">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png">
   <title>Untracked News</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <header class="topbar">
   <div class="top-inner">
-    <a class="brand" href="./" aria-label="Untracked News home"><img class="mark" src="icons/untracked-192.png" alt=""><span>Untracked News</span></a>
+    <div class="brand-group"><a class="brand" href="./" aria-label="Untracked News home"><img class="mark" src="icons/untracked-192.png" alt=""><span>Untracked News</span></a><a class="brand-version" href="https://github.com/LexKravitz/UntrackedNews" aria-label="Untracked News version 13 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v13 · GitHub ↗</a></div>
     <div class="top-actions">
       <button class="privacy" id="about" aria-label="Privacy and sources"><span class="green-dot"></span><span>No tracking</span></button>
       <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
@@ -39,11 +39,11 @@
     <div class="theme-tabs" id="researchThemes" aria-label="Research themes"></div>
     <label class="sort-label" for="researchSort"><span class="sr-only">Sort papers</span><select id="researchSort" aria-label="Sort papers"><option value="relevance">Relevant</option><option value="newest">Newest</option><option value="cited">Most cited</option></select></label>
   </div>
-  <div class="feed-bar"><div id="feedStatus" role="status">Loading the latest headlines…</div><a class="source-link" href="https://github.com/LexKravitz/UntrackedNews" target="_blank" rel="noopener noreferrer">Open source ↗</a></div>
+  <div class="feed-bar"><div id="feedStatus" role="status">Loading the latest headlines…</div></div>
   <section id="feed" aria-label="Articles" aria-live="polite"></section>
   <button id="more" class="more" hidden>Load more stories</button>
 </main>
-<dialog id="previewDialog" class="dialog preview-dialog" aria-labelledby="previewTitle">
+<dialog id="previewDialog" class="dialog preview-dialog" aria-labelledby="previewTitle" closedby="any">
   <div class="dialog-head preview-head"><div><p id="previewSource"></p><h2 id="previewTitle"></h2><p id="previewAuthor"></p></div><button id="closePreview" class="icon-btn" aria-label="Close preview">×</button></div>
   <div class="dialog-scroll preview-scroll" id="previewScroll"><p class="preview-status" id="previewStatus" role="status"></p><div id="previewBody" class="preview-body"></div></div>
   <div class="dialog-foot"><a id="previewFull" class="primary preview-full" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open full page ↗</a></div>
@@ -74,7 +74,6 @@
       <label for="previewWorker">Custom preview Worker (optional)</label><input id="previewWorker" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://untracked-preview.your-account.workers.dev">
       <p class="hint">Leave blank to use the app’s free default service. <a href="https://github.com/LexKravitz/UntrackedNews/blob/main/worker/README.md" target="_blank" rel="noopener noreferrer">Set up a free Worker ↗</a>. The article URL is sent only when you open a preview.</p>
     </details>
-    <p class="hint"><a href="https://github.com/LexKravitz/UntrackedNews" target="_blank" rel="noopener noreferrer">Open-source project ↗</a></p>
     <div class="reset-row"><button id="reset" class="text-btn danger">Reset local preferences and saved stories</button></div>
   </div>
   <div class="dialog-foot"><button class="primary" id="saveSettings">Done</button></div>
@@ -126,7 +125,7 @@
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=12"></script>
-<script src="install.js?v=12"></script>
+<script src="app.js?v=13"></script>
+<script src="install.js?v=13"></script>
 </body>
 </html>

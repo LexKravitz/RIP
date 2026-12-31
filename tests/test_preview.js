@@ -149,3 +149,15 @@ test("new default sends no requests until a headline is opened",async()=>{
   assert.equal(calls,1);
   assert.equal(c.nodes.get("previewBody").children[0].textContent,"A real excerpt");
 });
+
+test("tapping outside the preview dismisses it but scrolling or clicking inside does not",()=>{
+  const c=appContext(()=>{});
+  assert.equal(c.run(`const handlers={},d={open:true,closed:0,getBoundingClientRect:()=>({left:20,right:280,top:50,bottom:500}),addEventListener:(k,v)=>handlers[k]=v,close(){this.closed++;this.open=false;}};
+    wirePreviewDismiss(d);
+    const outside={target:d,clientX:10,clientY:20};
+    const inside={target:d,clientX:100,clientY:100};
+    handlers.pointerdown(inside);handlers.click(outside);const safeDrag=d.open;
+    handlers.pointerdown(outside);handlers.click(inside);const safeMove=d.open;
+    handlers.pointerdown(outside);handlers.pointercancel();handlers.click(outside);const safeCancel=d.open;
+    handlers.pointerdown(outside);handlers.click(outside);safeDrag&&safeMove&&safeCancel&&!d.open&&d.closed===1`),true);
+});

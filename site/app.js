@@ -206,10 +206,77 @@ function isPreviewBoilerplate(p){
     || /^(?:get|receive|have)\b.{0,100}\b(?:newsletter|headlines|stories|news)\b.{0,200}\b(?:in your inbox|by email|delivered to you)\b/i.test(p)
     || /^(?:related (?:stories|articles|coverage)|read more|more from .+|advertisement|sponsored content|share (?:this )?(?:article|story)|enlarge this image|hide caption|show caption|toggle caption)$/i.test(p);
 }
-function cleanPreviewText(raw,wasTruncated=false){
+// The preview service returns plain text, so use explicit footer signals rather
+// than dropping every short paragraph, list item, or reference.
+function stripPreviewFooter(raw,url=""){
+  const body=raw.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim());
+  let guardian=false;
+  try{guardian=new URL(url).hostname.replace(/^www\./,"")==="theguardian.com";}catch{}
+  const related=/^(?:more on this (?:story|topic)|related (?:stories|articles|coverage|news)|recommended (?:for you|stories|articles)|most (?:viewed|read|popular)|you may also like|more from this (?:section|topic)|further reading)\s*:?$/i;
+  const topicHeading=/^(?:explore more on these topics|topics|tags|filed under|article tags)\s*:?$/i;
+  const category=/^(?:news|opinion|sport|sports|culture|lifestyle|world|business|comment|features|environment|technology|science)$/i;
+  // Guardian cards commonly concatenate the article title and time/date.
+  const dated=/(?:\s*\d{1,3}\s*(?:min(?:ute)?s?|h(?:our)?s?|d(?:ay)?s?|w(?:eek)?s?)\s*ago|\s*\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4})$/i;
+  const tag=p=>p.length<=56&&p.split(/\s+/).length<=6&&/^[\p{L}\p{N}][\p{L}\p{N}\s'’&./–-]*$/u.test(p)&&!/[.!?]$/.test(p);
+  const card=p=>p.length<=260&&p.split(/\s+/).length<=35;
+  const key=p=>p.replace(/\s+/g," ").trim().toLowerCase();
+  function pairedCards(start){
+    let pairs=0;
+    for(let i=start;i+1<body.length;i++){
+      const a=key(body[i]),b=key(body[i+1]);
+      const baseA=a.replace(dated,"").trim(),baseB=b.replace(dated,"").trim();
+      if(baseA.length>=20&&baseA===baseB&&(baseA!==a||baseB!==b)){pairs++;i++;}
+    }
+    return pairs;
+  }
+  function footerShaped(start){
+    const tail=body.slice(start);
+    const datedTitles=new Set(tail.filter(p=>dated.test(p)).map(p=>key(p).replace(dated,"").trim()));
+    return tail.every(p=>card(p)&&(dated.test(p)||datedTitles.has(key(p))||tag(p)||related.test(p)||topicHeading.test(p)||!/[.!?](?:['’”")\]]+)?$/.test(p)));
+  }
+  const hasArticleBefore=i=>i>0&&body.slice(0,i).join(" ").length>=100&&body.slice(0,i).some(p=>p.length>=70);
+  // Only discard trailing sections. A related-story insert mid-article must
+  // not cause the remainder of the article to disappear.
+  let end=body.length;
+  for(let i=1;i<body.length;i++){
+    if(!related.test(body[i])&&!topicHeading.test(body[i]))continue;
+    if(!hasArticleBefore(i))continue;
+    const tail=body.slice(i+1);
+    if(!footerShaped(i+1))continue;
+    const dates=tail.filter(p=>dated.test(p)).length;
+    const repeated=pairedCards(i+1)>0;
+    const tagSection=topicHeading.test(body[i])&&tail.length>=2&&tail.every(p=>tag(p)||related.test(p)||topicHeading.test(p));
+    const clearHeading=/^(?:more on this (?:story|topic)|explore more on these topics|most (?:viewed|read)|recommended for you|you may also like)\s*:?$/i.test(body[i]);
+    // Headline-style fragments (not complete sentences) after a known footer.
+    const linkList=tail.length>=2&&tail.every(p=>tag(p)||related.test(p)||topicHeading.test(p)||dated.test(p)||!/[.!?]$/.test(p));
+    if(!tail.length||repeated||dates>=2||tagSection||(clearHeading&&linkList)){end=i;break;}
+  }
+  // Some services have already removed the footer heading. Require two
+  // consecutive title/date duplicate patterns and a footer-shaped suffix.
+  if(end===body.length){
+    for(let i=1;i+3<body.length;i++){
+      if(!dated.test(body[i])&&!dated.test(body[i+1]))continue;
+      const a=key(body[i]).replace(dated,"").trim(),b=key(body[i+1]).replace(dated,"").trim();
+      if(a.length>=20&&a===b&&hasArticleBefore(i)&&footerShaped(i)&&pairedCards(i)>=2){end=i;break;}
+    }
+  }
+  // Strip a cluster of tags directly before a recognized footer. Without a
+  // footer, only recognize Guardian-style tag clusters ending in a category.
+  let firstTag=end;
+  while(firstTag>0&&tag(body[firstTag-1]))firstTag--;
+  const tagCount=end-firstTag;
+  if(tagCount>=4&&hasArticleBefore(firstTag)&&
+     ((end<body.length&&(tagCount>=5||category.test(body[end-1])))||
+      (guardian&&tagCount>=5&&category.test(body[end-1])))){
+    end=firstTag;
+    if(end>0&&topicHeading.test(body[end-1]))end--;
+  }
+  return body.slice(0,end);
+}
+function cleanPreviewText(raw,wasTruncated=false,url=""){
   const paragraphs=[];let remaining=120000,truncated=wasTruncated;
   const seen=new Set();
-  for(const item of raw){
+  for(const item of stripPreviewFooter(raw,url)){
     if(typeof item!=="string")continue;
     const p=item.trim();
     if(!p||seen.has(p)||isPreviewBoilerplate(p))continue;
@@ -281,7 +348,7 @@ async function openPreview(a){
     const data=await r.json();
     if(previewRequest!==controller||!dialog.open)return;
     if(!data.ok||!Array.isArray(data.paragraphs))throw Error("Preview unavailable");
-    const {paragraphs,truncated}=cleanPreviewText(data.paragraphs,data.truncated===true);
+    const {paragraphs,truncated}=cleanPreviewText(data.paragraphs,data.truncated===true,a.url);
     if(!paragraphs.length)throw Error("Preview unavailable");
     previewParagraphs(body,paragraphs);
     if(typeof data.author==="string"&&data.author.trim())$("previewAuthor").textContent=data.author.slice(0,240);
@@ -732,3 +799,4 @@ $("more").addEventListener("click",()=>{limit+=24;render();});
 $("search").addEventListener("input",e=>{query=e.target.value;limit=24;render();});
 $("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories and dismissals on this device?")){pref=cloneDefault();researchTheme="My interests";if(!navigationPages().includes(page)){page="Latest";query="";$("search").value="";limit=24;}writePrefs();applyTheme();$("settingsDialog").close();render();toast("Local data reset.");}});
 applyTheme();load();
+

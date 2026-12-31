@@ -9,7 +9,7 @@ No account. No ads. No personalized news ranking.
 ## How to use it
 
 - Open **Latest** for the newest headlines, or choose a topic you care about.
-- Tap a headline to read the available text-only article, without common caption and newsletter clutter. Open the original article on its original website whenever you want.
+- Tap a headline to read the available text-only article, without common caption, newsletter, topic-tag and related-story clutter. Open the original article on its original website whenever you want.
 - Use **Research** to discover and search open-access scientific papers.
 - Save interesting stories for later.
 - Drag tabs to rearrange them, or tap × to hide them.
@@ -49,3 +49,4 @@ python3 -m http.server --directory site 8080
 Visit [http://localhost:8080](http://localhost:8080). The collectors use Python's standard library. To publish a fork, enable GitHub Pages with GitHub Actions as its source and run **Refresh and publish Untracked News**.
 
 Article text belongs to its publishers. The app is a link and preview reader, not an article mirror; publisher access restrictions and content-use policies take precedence.
+

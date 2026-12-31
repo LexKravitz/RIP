@@ -265,3 +265,59 @@ test("worker reports version 2",async()=>{
   const result=await handle(new Request(base));
   assert.equal((await result.json()).version,2);
 });
+
+
+const actualArticle=[
+  "Local officials described a series of changes to public policy this week, explaining how they expected the new measures to affect residents over the coming months. Some parts of the proposal are still under review.",
+  "What happens next",
+  "The agency will consult local residents before making a decision. The last paragraph contains information that should remain in the preview.",
+  "That's all."
+];
+const topicTags=["Cuba","Trump administration","US foreign policy","Donald Trump","US politics","Caribbean","Americas","news"];
+const relatedCards=[
+  "Analysts discuss the consequences of recent policy changes11h ago",
+  "Analysts discuss the consequences of recent policy changes",
+  "Local businesses respond to the new government policy 21 Jul 2026",
+  "Local businesses respond to the new government policy",
+  "Experts explain the background to the latest developments24h ago",
+  "Experts explain the background to the latest developments"
+];
+const guardianArticle={...article,url:"https://www.theguardian.com/world/example",source:"The Guardian"};
+test("Guardian-style footer removes tag clusters and related headline cards including concatenated dates",async()=>{
+  const c=appContext(async()=>({ok:true,json:async()=>({ok:true,paragraphs:[...actualArticle,...topicTags,"More on this story",...relatedCards],truncated:false})}));
+  await c.run("openPreview("+JSON.stringify(guardianArticle)+")");
+  assert.deepEqual(Array.from(c.nodes.get("previewBody").children,p=>p.textContent),actualArticle);
+  assert.equal(c.nodes.get("previewStatus").textContent,"✓ Article text loaded · Full available text");
+  assert.equal(c.nodes.get("previewFull").href,guardianArticle.url);
+});
+test("tag cluster at the end of a Guardian article is omitted even with no related-story heading",()=>{
+  const c=appContext(()=>{});
+  const result=c.run("cleanPreviewText("+JSON.stringify([...actualArticle,...topicTags])+",false,"+JSON.stringify(guardianArticle.url)+")");
+  assert.deepEqual(Array.from(result.paragraphs),actualArticle);
+  assert.equal(result.truncated,false);
+});
+test("repeated dated related headline cards are filtered even when their footer title is missing",()=>{
+  const c=appContext(()=>{});
+  const result=c.run("cleanPreviewText("+JSON.stringify([...actualArticle,...topicTags,...relatedCards])+",true,"+JSON.stringify(guardianArticle.url)+")");
+  assert.deepEqual(Array.from(result.paragraphs),actualArticle);
+  assert.equal(result.truncated,true);
+});
+test("explicit topic list at the end of another publisher's article is omitted",()=>{
+  const c=appContext(()=>{});
+  const result=c.run("cleanPreviewText("+JSON.stringify([...actualArticle,"Explore more on these topics","Neuroscience","Public health","Research"])+",false)");
+  assert.deepEqual(Array.from(result.paragraphs),actualArticle);
+});
+test("ordinary scientific headings, short paragraphs, and meaningful lists are retained",()=>{
+  const c=appContext(()=>{});
+  const prose=[...actualArticle,"Methods","Dopamine","Basal ganglia","Obesity","Feeding","Mouse models","Results and conclusions","Further research is needed."];
+  const result=c.run("cleanPreviewText("+JSON.stringify(prose)+",false,"+JSON.stringify("https://pmc.ncbi.nlm.nih.gov/articles/PMC1234")+")");
+  assert.deepEqual(Array.from(result.paragraphs),prose);
+});
+test("inline related-story labels never discard subsequent article prose",()=>{
+  const c=appContext(()=>{});
+  const continuation="Another reporter spoke to local residents, who described how they had been affected.";
+  const prose=[...actualArticle.slice(0,2),"More on this story",...relatedCards.slice(0,2),continuation,...actualArticle.slice(2)];
+  const result=c.run("cleanPreviewText("+JSON.stringify(prose)+",false,"+JSON.stringify(guardianArticle.url)+")");
+  assert.ok(result.paragraphs.includes(continuation));
+  assert.ok(result.paragraphs.includes("That's all."));
+});

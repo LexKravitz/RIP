@@ -43,7 +43,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=17","style.css?v=17","install.js?v=17"]){
+  for(const asset of ["app.js?v=18","style.css?v=18","install.js?v=18"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -111,3 +111,4 @@ test("future browser install API is invoked directly when supported",async()=>{
   assert.equal(called,1);
   assert.match(nodes.installStatus.textContent,/Installation requested/);
 });
+

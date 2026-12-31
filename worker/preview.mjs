@@ -2,7 +2,7 @@
 // Deploy as a Cloudflare Worker (Free); disable Workers Logs and traces.
 const ORIGIN = "https://lexkravitz.github.io";
 const AGENT = "UntrackedNewsPreview";
-const UA = AGENT + "/2.0 (+https://github.com/LexKravitz/UntrackedNews)";
+const UA = AGENT + "/3.0 (+https://github.com/LexKravitz/UntrackedNews)";
 const DOMAINS = ["npr.org","theguardian.com","quantamagazine.org","sciencedaily.com",
   "hackaday.com","theregister.com","theregister.co.uk","eff.org","missouriindependent.com",
   "nextstl.com","ksdk.com","pmc.ncbi.nlm.nih.gov"];
@@ -71,13 +71,33 @@ export function robotsAllows(text,url){
   }
   return allowed;
 }
-async function checkRobots(url,signal,fetcher){
+// Only public publisher policy files are cached, never article text, request
+// URLs, or visitor metadata. Isolate memory is ephemeral and not shared globally.
+const ROBOTS_POLICY_TTL=5*60*1000;
+const robotsPolicies=new Map();
+function robotsPolicyTTL(response){
+  const control=response.headers.get("Cache-Control")||"";
+  if(/(?:^|,)\s*(?:no-store|no-cache|private)(?:\s*[=,]|\s*$)/i.test(control))return 0;
+  if(response.headers.get("Vary")?.trim()==="*")return 0;
+  const maxAge=control.match(/(?:^|,)\s*(?:s-maxage|max-age)\s*=\s*"?(\d+)/gi)||[];
+  const max=Math.min(ROBOTS_POLICY_TTL,...maxAge.map(s=>Number(s.match(/\d+/)[0])*1000));
+  const age=Math.max(0,Number(response.headers.get("Age"))||0)*1000;
+  const expires=Date.parse(response.headers.get("Expires")||"");
+  return Math.max(0,Math.min(max-age,Number.isFinite(expires)?expires-Date.now():Infinity));
+}
+async function checkRobots(url,signal,fetcher,policyCache){
+  const origin=url.origin,policy=policyCache?.get(origin);
+  if(policy&&policy.expires>Date.now())return robotsAllows(policy.text,url);
+  policyCache?.delete(origin);
   const r=await fetchPublic(new URL("/robots.txt",url.origin),"text/plain, */*;q=0.1",signal,fetcher);
   if(r.status===404||r.status===410){await r.body?.cancel();return true;}
   // Fail closed if the publisher refuses or cannot be checked. Do not follow
   // a robots redirect to a third party or retry a denied request.
   if(!r.ok){await r.body?.cancel();return false;}
-  return robotsAllows(await readBounded(r,MAX_ROBOTS),url);
+  const text=await readBounded(r,MAX_ROBOTS),ttl=robotsPolicyTTL(r);
+  // A missing or unreachable robots file is never cached as permission.
+  if(policyCache&&ttl>0)policyCache.set(origin,{text,expires:Date.now()+ttl});
+  return robotsAllows(text,url);
 }
 function snippetLimit(directive){
   if(/\b(?:nosnippet|none)\b/i.test(directive))return 0;
@@ -211,9 +231,9 @@ function respond(data,status=200,origin=null){
   return new Response(JSON.stringify(data),{status,headers});
 }
 const fail=(origin,status=200)=>respond({ok:false,message:"Text preview unavailable. Open the original article."},status,origin);
-export async function handle(request,fetcher=fetch,extract=extractExcerpt){
+export async function handle(request,fetcher=fetch,extract=extractExcerpt,policyCache=null){
   const url=new URL(request.url),origin=request.headers.get("Origin");
-  if(request.method==="GET"&&url.pathname==="/")return respond({service:"Untracked News preview",version:2},200,origin);
+  if(request.method==="GET"&&url.pathname==="/")return respond({service:"Untracked News preview",version:3},200,origin);
   if(url.pathname!=="/preview"||origin!==ORIGIN)return fail(origin,403);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{
     "Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS",
@@ -228,7 +248,7 @@ export async function handle(request,fetcher=fetch,extract=extractExcerpt){
     const domain=domainFor(target);
     let article;
     for(let hop=0;hop<3;hop++){
-      if(!await checkRobots(target,signal,fetcher))return fail(origin);
+      if(!await checkRobots(target,signal,fetcher,policyCache))return fail(origin);
       article=await fetchPublic(target,"text/html, application/xhtml+xml;q=0.9",signal,fetcher);
       if(![301,302,303,307,308].includes(article.status))break;
       const loc=article.headers.get("location");await article.body?.cancel();
@@ -247,4 +267,5 @@ export async function handle(request,fetcher=fetch,extract=extractExcerpt){
     return respond({ok:true,...excerpt},200,origin);
   }catch{return fail(origin);}
 }
-export default {fetch(request){return handle(request);}};
+export default {fetch(request){return handle(request,fetch,extractExcerpt,robotsPolicies);}};
+

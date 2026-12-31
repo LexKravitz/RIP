@@ -125,30 +125,56 @@ function toast(text, action=null){
 }
 function applyTheme(){document.documentElement.dataset.theme=pref.theme;}
 function terms(text){return [...new Set(text.split(",").map(t=>t.trim().toLowerCase()).filter(Boolean))].slice(0,60);}
-function hay(a){return (a.title+" "+a.summary+" "+a.topics.join(" ")+" "+a.source).toLowerCase();}
+const articleHayCache=new WeakMap(),dateCache=new WeakMap();
+function hay(a){
+  let text=articleHayCache.get(a);
+  if(text===undefined){text=(a.title+" "+a.summary+" "+a.topics.join(" ")+" "+a.source).toLowerCase();articleHayCache.set(a,text);}
+  return text;
+}
+function publicationTime(a){
+  const cached=dateCache.get(a);
+  if(cached?.date===a.publishedAt)return cached.time;
+  const time=Date.parse(a.publishedAt);dateCache.set(a,{date:a.publishedAt,time});return time;
+}
+const shortDateFormat=new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"});
+const paperDateFormat=new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+const todayFormat=new Intl.DateTimeFormat(undefined,{weekday:"long",month:"long",day:"numeric"});
 function relativeDate(s){
   if(!s) return "not yet updated";
   const hours=Math.max(0,(Date.now()-Date.parse(s))/3600000);
   if(!Number.isFinite(hours)) return "unknown";
   if(hours<1) return "just now"; if(hours<24) return Math.floor(hours)+"h ago";
   if(hours<168) return Math.floor(hours/24)+"d ago";
-  return new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).format(new Date(s));
+  return shortDateFormat.format(new Date(s));
 }
-function hits(a,list){const h=hay(a);return list.filter(t=>h.includes(t));}
+function hits(a,list){if(!list.length)return [];const h=hay(a);return list.filter(t=>h.includes(t));}
 const STOP = new Set("the a an to of in is for on and or as by with from at new after are be has have it that this says says will about why how what who over into more its".split(" "));
 function titleTokens(s){return new Set(s.toLowerCase().replace(/[^a-z0-9]+/g," ").split(" ").filter(t=>t.length>2&&!STOP.has(t)));}
 function similar(a,b){
-  if(a.source===b.source || Math.abs(Date.parse(a.publishedAt)-Date.parse(b.publishedAt))>172800000) return false;
+  if(a.source===b.source || Math.abs(publicationTime(a)-publicationTime(b))>172800000) return false;
   const ta=titleTokens(a.title),tb=titleTokens(b.title);
   const common=[...ta].filter(x=>tb.has(x)).length;
   const union=ta.size+tb.size-common;
   return common>=4 && union>0 && common/union>=.64;
 }
 function clusters(articles){
-  const groups=[];
+  // Only primary articles with >=4 shared title words can be a match.
+  // Index those words once instead of rescanning and retokenizing every group.
+  const groups=[],tokenCounts=[],index=new Map();
   for(const a of articles){
-    const g=groups.find(g=>similar(g.primary,a));
-    if(g)g.other.push(a);else groups.push({primary:a,other:[]});
+    const tokens=titleTokens(a.title),counts=new Map(),time=publicationTime(a);
+    for(const token of tokens)for(const i of index.get(token)||[])counts.set(i,(counts.get(i)||0)+1);
+    let best=groups.length;
+    for(const [i,common] of counts){
+      if(i>=best||common<4)continue;
+      const primary=groups[i].primary,union=tokens.size+tokenCounts[i]-common;
+      if(primary.source!==a.source&&Math.abs(publicationTime(primary)-time)<=172800000&&union>0&&common/union>=.64)best=i;
+    }
+    if(best<groups.length)groups[best].other.push(a);
+    else{
+      const i=groups.length;groups.push({primary:a,other:[]});tokenCounts.push(tokens.size);
+      for(const token of tokens){if(!index.has(token))index.set(token,[]);index.get(token).push(i);}
+    }
   }
   return groups;
 }
@@ -163,7 +189,7 @@ function filtered(){
   }else if(page==="My keywords")list=list.filter(a=>hits(a,terms(pref.keywords)).length);
   else if(TOPICS.includes(page)) list=list.filter(a=>a.topics.includes(page));
   if(q)list=list.filter(a=>hay(a).includes(q));
-  return [...list].sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+  return [...list].sort((a,b)=>publicationTime(b)-publicationTime(a));
 }
 function link(a,label,cls){
   const anchor=el("a",cls,label);anchor.href=a.url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.referrerPolicy="no-referrer";return anchor;
@@ -304,7 +330,23 @@ function cleanPreviewText(raw,wasTruncated=false,url=""){
 }
 // Preview results and in-flight requests live only in this tab's memory.
 const PREVIEW_CACHE_TTL=10*60*1000,PREVIEW_CACHE_MAX=24;
-const PRELOAD_DWELL=650,PRELOAD_MINUTE_MAX=8,PRELOAD_SESSION_MAX=30;
+const PRELOAD_DWELL=650,PRELOAD_MINUTE_MAX=8,PRELOAD_SESSION_MAX=30,PRELOAD_DAY_MAX=30;
+const PRELOAD_BUDGET_KEY="newsreader.preload-budget.v1",PRELOAD_BACKOFF=15*60*1000;
+let preloadDay={day:"",count:0},previewBackoffUntil=0;
+// Only the UTC day and number of speculative starts are persisted; no URLs,
+// identities, timestamps of individual requests, or reading history.
+function takePreloadBudget(now){
+  const day=new Date(now).toISOString().slice(0,10);
+  let count=preloadDay.day===day?preloadDay.count:0;
+  try{
+    const saved=JSON.parse(localStorage.getItem(PRELOAD_BUDGET_KEY));
+    if(saved?.day===day&&Number.isSafeInteger(saved.count)&&saved.count>=0)count=Math.max(count,saved.count);
+  }catch{}
+  if(count>=PRELOAD_DAY_MAX)return false;
+  preloadDay={day,count:count+1};
+  try{localStorage.setItem(PRELOAD_BUDGET_KEY,JSON.stringify(preloadDay));}catch{}
+  return true;
+}
 const previewCache=new Map(),previewInflight=new Map(),preloadAttempts=new Map();
 let preloadTimer=null,backgroundPreview=null,preloadCount=0,preloadTimes=[];
 function previewKey(url,worker=pref.previewWorker){return worker+"|"+url;}
@@ -325,11 +367,21 @@ function requestPreview(url,worker=pref.previewWorker){
   const controller=new AbortController(),entry={key,controller,promise:null};
   previewInflight.set(key,entry);
   entry.promise=(async()=>{
-    const timeout=setTimeout(()=>controller.abort(),12000);
+    let timedOut=false;
+    const timeout=setTimeout(()=>{timedOut=true;controller.abort();},12000);
     try{
-      const r=await fetch(worker,{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({url}),credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",signal:controller.signal});
-      if(!r.ok)throw Error("Preview unavailable");
+      let r;
+      try{
+        r=await fetch(worker,{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({url}),credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",signal:controller.signal});
+      }catch(error){
+        if(timedOut||!controller.signal.aborted)previewBackoffUntil=Date.now()+PRELOAD_BACKOFF;
+        throw error;
+      }
+      if(!r.ok){
+        if(r.status===429||r.status>=500)previewBackoffUntil=Date.now()+PRELOAD_BACKOFF;
+        throw Error("Preview unavailable");
+      }
       const data=await r.json();
       if(controller.signal.aborted||!data.ok||!Array.isArray(data.paragraphs))throw Error("Preview unavailable");
       const cleaned=cleanPreviewText(data.paragraphs,data.truncated===true,url);
@@ -353,7 +405,7 @@ function pausePreviewPreload(keepKey=""){
   }
 }
 function canPreloadPreviews(){
-  if(!pref.previewEnabled||!pref.previewPreload||!pref.previewWorker||document.hidden)return false;
+  if(!pref.previewEnabled||!pref.previewPreload||!pref.previewWorker||document.hidden||Date.now()<previewBackoffUntil)return false;
   if($("previewDialog").open||$("settingsDialog").open||$("privacyDialog").open)return false;
   const connection=navigator.connection;
   return navigator.onLine!==false&&!connection?.saveData&&!["slow-2g","2g"].includes(connection?.effectiveType);
@@ -386,7 +438,7 @@ async function preloadVisiblePreview(){
   const now=Date.now();preloadTimes=preloadTimes.filter(t=>now-t<60000);
   if(preloadTimes.length>=PRELOAD_MINUTE_MAX)return;
   const article=visiblePreviewCandidate(now);
-  if(!article)return;
+  if(!article||!takePreloadBudget(now))return;
   const key=previewKey(article.url);preloadAttempts.set(key,now);preloadTimes.push(now);preloadCount++;
   const entry=requestPreview(article.url);backgroundPreview=entry;
   try{await entry.promise;}catch{/* Preload failures are silent; a tap can retry. */}
@@ -758,16 +810,34 @@ function normalizePaper(p){
 }
 function paperTokens(s){return s.toLowerCase().match(/[\p{L}\p{N}]+(?:[-'][\p{L}\p{N}]+)*/gu)||[];}
 const paperWordCache=new WeakMap();
-function paperMatches(p,q){
-  const tokens=paperTokens(q);if(!tokens.length)return true;
+function paperMatchesTokens(p,tokens){
+  if(!tokens.length)return true;
   let words=paperWordCache.get(p);
-  if(!words){words=new Set([...paperTokens(p.title+" "+p.authors+" "+p.journal+" "+p.summary),...p.terms]);paperWordCache.set(p,words);}
-  return tokens.every(t=>words.has(t)||(t.length>=4&&[...words].some(w=>w.startsWith(t))));
+  if(!words){
+    const exact=new Set([...paperTokens(p.title+" "+p.authors+" "+p.journal+" "+p.summary),...p.terms]);
+    words={exact,sorted:null};paperWordCache.set(p,words);
+  }
+  return tokens.every(t=>{
+    if(words.exact.has(t))return true;
+    if(t.length<4)return false;
+    // A sorted index finds matching prefixes without allocating and scanning
+    // the entire abstract vocabulary for every alias.
+    if(!words.sorted)words.sorted=[...words.exact].sort();
+    let lo=0,hi=words.sorted.length;
+    while(lo<hi){const mid=(lo+hi)>>>1;if(words.sorted[mid]<t)lo=mid+1;else hi=mid;}
+    return lo<words.sorted.length&&words.sorted[lo].startsWith(t);
+  });
 }
+function paperMatches(p,q){return paperMatchesTokens(p,paperTokens(q));}
+const interestTokens=new WeakMap();
 function interestMatches(p,interest){
   // Metadata and abstract terms are already downloaded; no network request.
-  // Multi-word aliases use co-occurring words when only abstract terms are available.
-  return terms(interest.keywords).some(term=>paperMatches(p,term));
+  let compiled=interestTokens.get(interest);
+  if(!compiled||compiled.keywords!==interest.keywords){
+    compiled={keywords:interest.keywords,tokens:terms(interest.keywords).map(paperTokens)};
+    interestTokens.set(interest,compiled);
+  }
+  return compiled.tokens.some(tokens=>paperMatchesTokens(p,tokens));
 }
 const interestCache=new WeakMap();
 function matchedInterests(p){
@@ -789,7 +859,7 @@ function researchFilter(p,theme){
   return !!selected&&matches.includes(selected);
 }
 function paperScore(p,q){
-  const d=Math.max(0,(Date.now()-Date.parse(p.publishedAt))/86400000),title=p.title.toLowerCase(),tokens=paperTokens(q);
+  const d=Math.max(0,(Date.now()-publicationTime(p))/86400000),title=p.title.toLowerCase(),tokens=paperTokens(q);
   let score=matchedInterests(p).length*7+12*Math.exp(-d/365)+Math.log1p(p.citedBy||0)*1.2;
   if(tokens.length){const match=title.includes(q.trim().toLowerCase());score+=match?25:0;score+=tokens.filter(t=>title.includes(t)).length*12;}
   return score;
@@ -800,8 +870,8 @@ function paperResults(){
   if(cache&&cache.papers===research.papers&&cache.interests===pref.researchInterests&&cache.hidden===pref.hidden&&cache.theme===researchTheme&&cache.sort===researchSort&&cache.query===query)return cache.result;
   const dismissed=new Set(pref.hidden);
   const results=research.papers.filter(p=>!dismissed.has(p.id)&&paperMatches(p,query)&&researchFilter(p,researchTheme));
-  if(researchSort==="newest")results.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
-  else if(researchSort==="cited")results.sort((a,b)=>(b.citedBy??-1)-(a.citedBy??-1)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+  if(researchSort==="newest")results.sort((a,b)=>publicationTime(b)-publicationTime(a));
+  else if(researchSort==="cited")results.sort((a,b)=>(b.citedBy??-1)-(a.citedBy??-1)||publicationTime(b)-publicationTime(a));
   else{
     // Score once per result, rather than repeatedly inside the comparator.
     const scores=new Map(results.map(p=>[p,paperScore(p,query)]));
@@ -815,7 +885,7 @@ function latestItems(){
   const dismissed=new Set(pref.hidden),theme=pref.researchInterests.length?"My interests":"All papers";
   const papers=latestIncludesResearch()?research.papers.filter(p=>!dismissed.has(p.id)&&paperMatches(p,query)&&researchFilter(p,theme)):[];
   const items=[...filtered().map(article=>({kind:"news",article})),...papers.map(article=>({kind:"paper",article}))];
-  items.sort((a,b)=>Date.parse(b.article.publishedAt)-Date.parse(a.article.publishedAt));
+  items.sort((a,b)=>publicationTime(b.article)-publicationTime(a.article));
   const ids=new Set(),urls=new Set();
   return items.filter(({article})=>{
     if(ids.has(article.id)||(article.url&&urls.has(article.url)))return false;
@@ -827,7 +897,7 @@ function asBookmark(p){
 }
 function paperCard(p){
   const card=el("article","story paper"),meta=el("div","meta");
-  meta.append(el("span","source",p.journal),el("span","dot","·"),el("time","",new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(p.publishedAt))),el("span","topic","Open access"));
+  meta.append(el("span","source",p.journal),el("span","dot","·"),el("time","",paperDateFormat.format(new Date(p.publishedAt))),el("span","topic","Open access"));
   meta.querySelector("time").dateTime=p.publishedAt;
   if(p.citedBy!==null)meta.append(el("span","dot","·"),el("span","",p.citedBy+" citations"));
   card.append(meta);
@@ -883,7 +953,7 @@ async function writeResearchCache(response){
 }
 async function loadResearch(force=false){
   if(researchLoading||(!force&&researchLoaded))return;
-  researchLoading=true;researchError="";render();
+  researchLoading=true;researchError="";render();let cacheWrite;
   try{
     // Cache-first on the initial visit, including across browser sessions.
     // Only the explicit update button requests a newer shared snapshot.
@@ -893,13 +963,14 @@ async function loadResearch(force=false){
     }
     const r=await fetch("./research.json",{cache:"no-cache",credentials:"omit",referrerPolicy:"no-referrer"});
     if(!r.ok)throw new Error("Research index unavailable");
-    const fromCache=r.headers?.get("X-Untracked-Cached")==="1",copy=fromCache?null:r.clone();
+    const fromCache=r.headers?.get("X-Untracked-Cached")==="1",copy=fromCache||r.headers?.get("X-Untracked-Cache-Stored")==="1"?null:r.clone();
     const next=normalizeResearchIndex(await r.json());
     research=next;researchLoaded=true;researchFromCache=fromCache;
     if(fromCache)researchError="Could not refresh the index.";
-    if(copy)await writeResearchCache(copy);
+    if(copy)cacheWrite=writeResearchCache(copy);
   }catch(e){researchError="Could not load the research index. Try refreshing.";}
   finally{researchLoading=false;render();}
+  if(cacheWrite)await cacheWrite;
 }
 function pageNeedsResearch(){return page==="Research"||(page==="Latest"&&latestIncludesResearch());}
 function ensurePageResearch(){
@@ -934,7 +1005,7 @@ function renderLatest(){
 function render(){
   // The delayed callback runs after the newly rendered feed is in the DOM.
   schedulePreviewPreload();
-  $("today").textContent=new Intl.DateTimeFormat(undefined,{weekday:"long",month:"long",day:"numeric"}).format(new Date());
+  $("today").textContent=todayFormat.format(new Date());
   $("pageTitle").textContent=DISPLAY[page]||page;
   const inResearch=page==="Research";$("researchControls").hidden=!inResearch;$("heading").classList.toggle("research",inResearch);
   $("refresh").hidden=inResearch;$("refresh").disabled=loading||(page==="Latest"&&latestIncludesResearch()&&researchLoading);
@@ -959,15 +1030,40 @@ function render(){
   }
   $("more").hidden=groups.length<=limit;
 }
+function normalizeNewsSnapshot(d){
+  if(d?.schemaVersion!==1||!Array.isArray(d.articles))throw Error("Unsupported feed");
+  return {...d,articles:d.articles.map(normalizeArticle).filter(Boolean),sources:Array.isArray(d.sources)?d.sources.filter(s=>s&&typeof s.name==="string"):[],feeds:d.feeds||{}};
+}
+function newsCacheURL(){return new URL("./feed.json",location.href).href;}
+async function readNewsCache(){
+  try{
+    const cache=await caches.open(RESEARCH_CACHE),r=await cache.match(newsCacheURL());
+    return r?.ok?normalizeNewsSnapshot(await r.json()):null;
+  }catch{return null;}
+}
+async function writeNewsCache(response){
+  try{const cache=await caches.open(RESEARCH_CACHE);await cache.put(newsCacheURL(),response);}catch{}
+}
 async function load(){
-  loading=true;error="";render();
+  loading=true;error="";render();let cacheWrite;
   try {
+    // Paint the last public snapshot immediately on repeat visits, then refresh.
+    if(!data.articles.length){
+      const cached=await readNewsCache();
+      if(cached?.articles.length){data=cached;render();}
+    }
     const r=await fetch("./feed.json",{cache:"no-cache",credentials:"omit",referrerPolicy:"no-referrer"});
     if(!r.ok)throw new Error("Unable to load feed");
-    const d=await r.json();if(d.schemaVersion!==1||!Array.isArray(d.articles))throw new Error("Unsupported feed");
-    data={...d,articles:d.articles.map(normalizeArticle).filter(Boolean),sources:Array.isArray(d.sources)?d.sources.filter(s=>s&&typeof s.name==="string"):[],feeds:d.feeds||{}};
-  } catch(e){error="Could not refresh headlines. Try again shortly.";}
+    const fromCache=r.headers?.get("X-Untracked-Cached")==="1";
+    const copy=fromCache||r.headers?.get("X-Untracked-Cache-Stored")==="1"?null:r.clone();
+    data=normalizeNewsSnapshot(await r.json());
+    if(fromCache)error="Could not refresh headlines. Showing saved snapshot.";
+    // If no service worker intercepted the response, persist it ourselves,
+    // without waiting for the cache write before painting the new headlines.
+    if(copy)cacheWrite=writeNewsCache(copy);
+  }catch(e){error="Could not refresh headlines. Try again shortly.";}
   finally{loading=false;render();}
+  if(cacheWrite)await cacheWrite;
 }
 function addInterestRow(interest={name:"",keywords:""}){
   const list=$("researchInterests");if(list.children.length>=10)return;

@@ -8,7 +8,7 @@ No account. No ads. No personalized news ranking.
 
 ## How to use it
 
-- Open **Latest** for a single timeline of news from your enabled topics and My keywords tab, plus papers matching your research interests when Research is enabled. Everything is sorted by publication date, newest first, with duplicates removed. Saved is a separate reading list.
+- Open **Latest** for a single timeline of news from your enabled topics and My keywords tab, plus papers matching your research interests when Research is enabled. Everything is sorted by publication date, newest first, with duplicates removed. News opens from the last cached snapshot while refreshing in the background. Saved is a separate reading list.
 - Tap a headline to read the available text-only article, without common caption, newsletter, topic-tag and related-story clutter. Open the original article on its original website whenever you want.
 - Use **Research** to discover and search open-access scientific papers. The shared research index is cached on your device; use its refresh arrow (or the Latest refresh arrow) to download the latest snapshot.
 - Save interesting stories for later. Swipe left or tap × to permanently dismiss a story or paper on this device; Undo reverses an accidental dismissal.
@@ -23,7 +23,7 @@ Open the app in your usual browser, go to Settings, and select **Install shortcu
 
 Your settings, keyword searches, saved stories, and dismissals stay on your device. Everyone gets the same public list of headlines. There are no analytics scripts, tracking cookies, remotely loaded ads, or personalized recommendations.
 
-By default, the text-preview service sends the selected article URL to a Cloudflare Worker only when you open a preview. Optionally enable **Preload visible headlines** in Settings to fetch a limited number of visible headlines ahead of time and keep the results briefly in browser memory. This sends those article URLs before you tap; disable preloading to return to click-only requests. It is enabled by default; switch it off in Settings to use only local RSS excerpts. It does not keep a reading history or send your browser cookies to the publisher. Cloudflare and other hosting infrastructure may still process network metadata. The original publisher's privacy policies apply when you visit its page.
+By default, the text-preview service sends the selected article URL to a Cloudflare Worker only when you open a preview. Optionally enable **Preload visible headlines** in Settings to fetch up to 30 visible headlines per day on this browser ahead of time and keep the results briefly in browser memory. A count and UTC date are stored on this browser to limit speculative requests, without storing any article URLs in that count. This sends those article URLs before you tap; disable preloading to return to click-only requests. Text previews are enabled by default, but preloading is off by default. Disable text previews in Settings to use only local RSS excerpts. It does not keep a reading history or send your browser cookies to the publisher. Cloudflare and other hosting infrastructure may still process network metadata. The original publisher's privacy policies apply when you visit its page.
 
 The app collects headlines from a curated list of generally free-to-read publishers. It does not bypass paywalls. If a preview isn't available, you'll see the publisher-provided excerpt and can decide whether to open the original. Research uses a limited, regularly refreshed open-access index, not the entire scholarly literature.
 

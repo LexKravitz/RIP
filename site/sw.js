@@ -2,11 +2,11 @@
 // This scope caches public app assets and shared feed snapshots only.
 // Never intercept publisher links or requests outside Untracked News.
 const PREFIX="newsreader-pwa-";
-const SHELL=PREFIX+"shell-v22";
+const SHELL=PREFIX+"shell-v23";
 const FEEDS=PREFIX+"feeds-v1";
 const urlFor=path=>new URL(path,self.registration.scope).href;
 const home=urlFor("./");
-const shellFiles=["./","./style.css?v=22","./app.js?v=22","./install.js?v=22","./manifest.webmanifest?v=22","./icons/untracked-192.png","./icons/untracked-512.png","./icons/untracked-touch.png"].map(urlFor);
+const shellFiles=["./","./style.css?v=23","./app.js?v=23","./install.js?v=23","./manifest.webmanifest?v=23","./icons/untracked-192.png","./icons/untracked-512.png","./icons/untracked-touch.png"].map(urlFor);
 const dataFiles=["./feed.json","./research.json"].map(urlFor);
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(SHELL).then(cache=>cache.addAll(shellFiles.map(url=>new Request(url,{cache:"reload",credentials:"omit"})))));
@@ -17,19 +17,23 @@ self.addEventListener("activate",event=>{
     await self.clients.claim();
   })());
 });
-function cachedSnapshot(response){
+function markedSnapshot(response,name="X-Untracked-Cached"){
   const headers=new Headers(response.headers);
-  headers.set("X-Untracked-Cached","1");
+  headers.set(name,"1");
   return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
 async function publicSnapshot(request){
   const cache=await caches.open(FEEDS);
   try{
     const response=await fetch(request);
-    if(response.ok&&!response.redirected)await cache.put(request.url,response.clone()).catch(()=>{});
+    if(response.ok&&!response.redirected){
+      // Tell the page if we already stored the public feed, so it does not
+      // write the same snapshot to Cache Storage a second time.
+      try{await cache.put(request.url,response.clone());return markedSnapshot(response,"X-Untracked-Cache-Stored");}catch{}
+    }
     if(response.ok)return response;
-    const fallback=await cache.match(request.url);return fallback?cachedSnapshot(fallback):response;
-  }catch(error){const fallback=await cache.match(request.url);if(fallback)return cachedSnapshot(fallback);throw error;}
+    const fallback=await cache.match(request.url);return fallback?markedSnapshot(fallback):response;
+  }catch(error){const fallback=await cache.match(request.url);if(fallback)return markedSnapshot(fallback);throw error;}
 }
 async function navigation(request){
   try{const response=await fetch(request);if(response.ok)return response;return (await caches.match(home,{cacheName:SHELL}))||response;}

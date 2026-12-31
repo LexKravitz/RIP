@@ -48,6 +48,27 @@ test("Worker checks robots then fetches with fresh headers and no tracking query
   assert.deepEqual(calls,["https://www.npr.org/robots.txt","https://www.npr.org/news"]);
   assert.deepEqual(await res.json(),{ok:true,paragraphs:["News"],author:"Reporter"});
 });
+test("Worker can reuse publisher robots policy without caching article contents or bypassing path restrictions",async()=>{
+  const {handle}=await mod,calls=[],policies=new Map();
+  const fetcher=async url=>{calls.push(url);return url.endsWith("robots.txt")?new Response("User-agent: *\nDisallow: /private"):new Response("<article>News</article>",{headers:{"Content-Type":"text/html"}});};
+  const extract=async()=>({paragraphs:["News"],author:""});
+  for(const pathname of ["/first","/second","/private"])await handle(request("https://www.npr.org"+pathname),fetcher,extract,policies);
+  assert.deepEqual(calls,["https://www.npr.org/robots.txt","https://www.npr.org/first","https://www.npr.org/second"]);
+  assert.deepEqual([...policies.keys()],["https://www.npr.org"]);
+  assert.equal(policies.get("https://www.npr.org").text,"User-agent: *\nDisallow: /private");
+});
+test("Worker never reuses no-store, expired, or failed robots policies",async()=>{
+  const {handle}=await mod,policies=new Map();let checks=0;
+  const fetcher=async url=>{if(url.endsWith("robots.txt")){checks++;return new Response("User-agent: *\nAllow: /",{headers:{"Cache-Control":"no-store"}});}
+    return new Response("<article>News</article>",{headers:{"Content-Type":"text/html"}});};
+  const extract=async()=>({paragraphs:["News"],author:""});
+  await handle(request("https://www.npr.org/first"),fetcher,extract,policies);
+  await handle(request("https://www.npr.org/second"),fetcher,extract,policies);
+  assert.equal(checks,2);assert.equal(policies.size,0);
+  policies.set("https://www.npr.org",{text:"User-agent: *\nAllow: /",expires:Date.now()-1});
+  const r=await handle(request("https://www.npr.org/third"),async()=>new Response("Unavailable",{status:503}),()=>{throw Error("must fail closed");},policies);
+  assert.equal((await r.json()).ok,false);assert.equal(policies.size,0);
+});
 test("publisher disallow and unavailable robots block extraction",async()=>{
   const {handle}=await mod;
   for(const res of [new Response("User-agent: *\nDisallow: /"),new Response("denied",{status:403})]){
@@ -84,7 +105,7 @@ test("oversize requests/responses are rejected",async()=>{
 });
 const app=fs.readFileSync(path.join(__dirname,"../site/app.js"),"utf8");
 const code=app.slice(0,app.indexOf('$("refresh").addEventListener'));
-function appContext(fetchImpl,saved=null,clipboard=null){
+function appContext(fetchImpl,saved=null,clipboard=null,storage=new Map()){
   const nodes=new Map();
   function node(tag=""){
     return {tag,open:false,children:[],textContent:"",replaceChildren(...args){this.children=args;},append(x){this.children.push(x);},setAttribute(){},addEventListener(){},showModal(){this.open=true;},select(){},setSelectionRange(){},remove(){},focus(){}};
@@ -92,7 +113,7 @@ function appContext(fetchImpl,saved=null,clipboard=null){
   const context=vm.createContext({URL,Date,Intl,console,AbortController,setTimeout,clearTimeout,fetch:fetchImpl,
     navigator:{clipboard},window:{innerWidth:400,innerHeight:800},
     document:{hidden:false,querySelector:()=>({getBoundingClientRect:()=>({bottom:100})}),createElement:node,getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}},
-    localStorage:{getItem:()=>saved===null?null:JSON.stringify(saved),setItem(){}}});
+    localStorage:{getItem:key=>storage.get(key)??(key==="newsreader.preferences.v1"&&saved!==null?JSON.stringify(saved):null),setItem:(key,value)=>storage.set(key,value)}});
   vm.runInContext(code,context);
   return {nodes,run:expr=>vm.runInContext(expr,context)};
 }
@@ -162,6 +183,25 @@ test("preload failures remain silent and tapping retries normally",async()=>{
   setVisibleHeadlines(c,[{article,rect:visibleRect}]);
   await c.run("preloadVisiblePreview()");
   assert.equal(c.nodes.get("previewDialog").open,false);
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(calls,2);
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,"Preloaded article text");
+});
+test("daily speculative budget survives reopening, rolls over at UTC midnight, and stores only a count",()=>{
+  const storage=new Map(),c=appContext(()=>{},null,null,storage),now=Date.parse("2026-12-31T19:00:00Z");
+  assert.equal(c.run(`Array.from({length:30},()=>takePreloadBudget(${now})).every(Boolean)`),true);
+  const later=appContext(()=>{},null,null,storage);
+  assert.equal(later.run(`takePreloadBudget(${now})`),false);
+  assert.deepEqual(JSON.parse(storage.get("newsreader.preload-budget.v1")),{day:"2026-12-31",count:30});
+  assert.equal(later.run(`takePreloadBudget(${now+24*3600000})`),true);
+});
+test("quota errors pause speculative requests but explicit taps can still retry",async()=>{
+  let calls=0;const c=appContext(async()=>++calls===1?{ok:false,status:429}:previewResponse());
+  setVisibleHeadlines(c,[{article,rect:visibleRect}]);
+  await c.run("preloadVisiblePreview()");
+  assert.equal(c.run("previewBackoffUntil>Date.now()"),true);
+  await c.run("preloadVisiblePreview()");
+  assert.equal(calls,1);
   await c.run("openPreview("+JSON.stringify(article)+")");
   assert.equal(calls,2);
   assert.equal(c.nodes.get("previewBody").children[0].textContent,"Preloaded article text");
@@ -336,10 +376,10 @@ test("frontend safety cap is marked as an excerpt",async()=>{
   assert.equal(c.nodes.get("previewStatus").textContent,"✓ Article text loaded · Excerpt");
   assert.ok(Array.from(c.nodes.get("previewBody").children,p=>p.textContent).join("\n\n").length<=120000);
 });
-test("worker reports version 2",async()=>{
+test("worker reports version 3",async()=>{
   const {handle}=await mod;
   const result=await handle(new Request(base));
-  assert.equal((await result.json()).version,2);
+  assert.equal((await result.json()).version,3);
 });
 
 

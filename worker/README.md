@@ -1,6 +1,6 @@
 # Optional text-only previews
 
-The official Untracked News app uses a free Cloudflare Worker to fetch the available article text (up to 120,000 characters and 750 text blocks, or less if the publisher restricts previews) when you tap a headline. No setup is necessary for readers; the steps below are for operating your own preview service. Photo captions, newsletter prompts, and common promotional elements are filtered out. The extraction is best effort: a page may omit some content or use unsupported markup. It will fall back to the existing publisher-provided summary if it cannot retrieve the preview.
+The official Untracked News app uses a free Cloudflare Worker to fetch the available article text (up to 120,000 characters and 750 text blocks, or less if the publisher restricts previews) when you tap a headline (or when optional viewport preloading is enabled). No setup is necessary for readers; the steps below are for operating your own preview service. Photo captions, newsletter prompts, and common promotional elements are filtered out. The extraction is best effort: a page may omit some content or use unsupported markup. It will fall back to the existing publisher-provided summary if it cannot retrieve the preview.
 
 ## One-time setup (no coding tools required)
 
@@ -16,12 +16,13 @@ You can now tap headlines. The preview service uses no account, API key, databas
 
 ## Updating an existing Worker
 
-Open **Workers & Pages → untracked-preview → Edit code**, replace the code with the latest [preview.mjs](preview.mjs), and click **Deploy**. Opening the Worker URL should report version 2.
+Open **Workers & Pages → untracked-preview → Edit code**, replace the code with the latest [preview.mjs](preview.mjs), and click **Deploy**. Opening the Worker URL should report version 3. Version 3 briefly reuses public robots.txt policy files in Worker memory, which can remove one publisher round trip on a warm cache hit. No article text or reader metadata is retained.
 
 ## Privacy and access
 
-Only the selected article URL is sent via POST to the Worker, after an explicit headline click. The Worker uses fresh outbound requests, does not forward the browser's cookies or referrer, does not store reading histories, does not log them in code, and sets no-store headers. Disable Cloudflare's optional request logging as described above; Cloudflare infrastructure can still process metadata, including network addresses.
+Only the selected article URL is sent via POST to the Worker, after an explicit headline click by default, or for visible headlines when the reader enables optional preloading. The Worker uses fresh outbound requests, does not forward the browser's cookies or referrer, does not store reading histories, does not log them in code, and sets no-store headers. Disable Cloudflare's optional request logging as described above; Cloudflare infrastructure can still process metadata, including network addresses.
 
-The Worker accepts requests from the official GitHub Pages origin, restricts requests to the named publishers, checks robots.txt, follows only same-publisher redirects, respects snippet restrictions and obvious paywall signals, and limits both page size and preview length. It does not try alternative copies, run site scripts, or circumvent blocks. A missing/blocked/unextractable preview is normal for some publishers. Publisher terms and policies should be respected; remove a source if necessary.
+The Worker accepts requests from the official GitHub Pages origin, restricts requests to the named publishers, checks robots.txt (reusing successful public policy files for at most five minutes, respecting shorter cache directives), follows only same-publisher redirects, respects snippet restrictions and obvious paywall signals, and limits both page size and preview length. It does not try alternative copies, run site scripts, or circumvent blocks. A missing/blocked/unextractable preview is normal for some publishers. Publisher terms and policies should be respected; remove a source if necessary.
 
 For CLI deployment, the included `wrangler.toml` disables logging and tracing by default. Run `npx wrangler deploy` from this directory after signing into your Cloudflare account. Keep the account on Workers Free. If hosting your own fork, update the allowed origin in the Worker and the frontend endpoint configuration accordingly.
+

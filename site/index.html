@@ -11,16 +11,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Untracked News">
-  <link rel="manifest" href="manifest.webmanifest?v=22">
+  <link rel="manifest" href="manifest.webmanifest?v=23">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png">
   <title>Untracked News</title>
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <header class="topbar">
   <div class="top-inner">
-    <div class="brand-group"><a class="brand" href="./" aria-label="Untracked News home"><img class="mark" src="icons/untracked-192.png" alt=""><span>Untracked News</span></a><a class="brand-version" href="https://github.com/LexKravitz/UntrackedNews" aria-label="Untracked News version 22 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v22 · GitHub ↗</a></div>
+    <div class="brand-group"><a class="brand" href="./" aria-label="Untracked News home"><img class="mark" src="icons/untracked-192.png" alt=""><span>Untracked News</span></a><a class="brand-version" href="https://github.com/LexKravitz/UntrackedNews" aria-label="Untracked News version 23 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v23 · GitHub ↗</a></div>
     <div class="top-actions">
       <button class="privacy" id="about" aria-label="Privacy and sources"><span class="green-dot"></span><span>No tracking</span></button>
       <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
@@ -70,7 +70,7 @@
     <h3>Text previews</h3>
     <label class="utility-tab"><input id="previewEnabled" type="checkbox" checked><span>Fetch text previews</span></label>
     <label class="utility-tab"><input id="previewPreload" type="checkbox"><span>Preload visible headlines (faster opening)</span></label>
-    <p class="hint">Optional: send visible article URLs to the preview service before you tap. Text is cached in memory. Turn off preloading for click-only requests, or disable text previews for local RSS excerpts.</p>
+    <p class="hint">Optional: send visible article URLs to the preview service before you tap. Text is cached in memory; preloading is limited to 30 articles per day on this browser. Turn off preloading for click-only requests, or disable text previews for local RSS excerpts.</p>
     <details class="preview-setup"><summary>Advanced: preview service</summary>
       <label for="previewWorker">Custom preview Worker (optional)</label><input id="previewWorker" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://untracked-preview.your-account.workers.dev">
       <p class="hint">Leave blank to use the app’s free default service. <a href="https://github.com/LexKravitz/UntrackedNews/blob/main/worker/README.md" target="_blank" rel="noopener noreferrer">Set up a free Worker ↗</a>. Article URLs are sent only when you open a preview, unless preloading is enabled.</p>
@@ -126,8 +126,8 @@
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=22"></script>
-<script src="install.js?v=22"></script>
+<script src="app.js?v=23"></script>
+<script src="install.js?v=23"></script>
 </body>
 </html>
 

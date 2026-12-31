@@ -37,6 +37,21 @@ test("similar titles are clustered across publishers",()=>{
   assert.equal(run(`const base={publishedAt:new Date().toISOString(),title:"Researchers reveal new brain circuit in mice"};
   clusters([{...base,source:"A"},{...base,source:"B"}]).length`),1);
 });
+test("indexed similar coverage exactly matches the previous first-match grouping",()=>{
+  assert.equal(run(`const articles=Array.from({length:160},(_,i)=>({
+    id:String(i),source:("ABCD")[i%4],publishedAt:new Date(Date.UTC(2026,11,31)-(i%7)*86400000).toISOString(),
+    title:["Researchers reveal brain circuit in mice today","Researchers reveal brain circuit in mice","Researchers map circuits in mice and rats","World leaders discuss new climate agreement","World leaders discuss climate agreement today"][i%5]
+  }));
+  const old=[];for(const a of articles){const g=old.find(x=>similar(x.primary,a));if(g)g.other.push(a);else old.push({primary:a,other:[]});}
+  JSON.stringify(clusters(articles))===JSON.stringify(old)`),true);
+});
+test("indexed paper prefix matching preserves exact, prefix and AND behavior",()=>{
+  assert.equal(run(`const p={title:"Dopaminergic cell synthesis",authors:"Álex Smith",journal:"Neuroscience",summary:"",terms:["striatum","feeding-related","α-synuclein"]};
+    ["dopam","smi","smith","striat","feed smith","Álex","α-syn","neuro","neuroscience","DOPAMINERGIC","in","neuro feeding"].every(q=>{
+      const words=new Set([...paperTokens(p.title+" "+p.authors+" "+p.journal+" "+p.summary),...p.terms]);
+      return paperMatches(p,q)===paperTokens(q).every(t=>words.has(t)||(t.length>=4&&[...words].some(w=>w.startsWith(t))));
+    })`),true);
+});
 test("dark is default and legacy system defaults migrate",()=>{
   assert.equal(run('pref.theme'),"dark");
   assert.equal(run('localStorage.setItem(KEY,JSON.stringify({theme:"system"}));readPrefs().theme'),"dark");
@@ -211,6 +226,18 @@ function researchContext(storage,fetcher,cached=true){
   vm.runInContext("render=()=>{};researchTheme='All papers'",vmctx);
   return source=>vm.runInContext(source,vmctx);
 }
+test("news paints a cached snapshot before the network request finishes, then refreshes it",async()=>{
+  const feedURL="https://lexkravitz.github.io/UntrackedNews/feed.json";
+  const news=id=>({schemaVersion:1,generatedAt:"2026-12-31",articles:[{id,title:"Headline "+id,source:"A",url:"https://www.npr.org/"+id,topics:["Science"],publishedAt:"2026-12-31"}]});
+  const stored=new Map([[feedURL,Response.json(news("old"))]]);let networkDone,networkStarted;
+  const start=new Promise(resolve=>{networkStarted=resolve;});
+  const execute=researchContext(stored,async(url,opts)=>{assert.equal(url,"./feed.json");assert.equal(opts.credentials,"omit");networkStarted();return new Promise(resolve=>{networkDone=resolve;});});
+  const loading=execute("load()");await start;
+  assert.equal(execute("data.articles[0].id"),"old");
+  networkDone(Response.json(news("new")));await loading;
+  assert.equal(execute("data.articles[0].id"),"new");
+  assert.equal((await stored.get(feedURL).json()).articles[0].id,"new");
+});
 test("research downloads once, uses persistent Cache Storage after reload, and refresh only on request",async()=>{
   const stored=new Map();let calls=0;
   const fetcher=async(url,opts)=>{

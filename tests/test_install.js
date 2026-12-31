@@ -34,7 +34,7 @@ test("service worker does not intercept unrelated projects, publishers, or nonpu
 });
 test("shared snapshots use network first and a cached copy offline",async()=>{
   const w=worker(),url="https://example.test/UntrackedNews/feed.json";
-  assert.equal(await (await w.request(url)).text(),"feed");
+  const first=await w.request(url);assert.equal(first.headers.get("X-Untracked-Cache-Stored"),"1");assert.equal(await first.text(),"feed");
   w.setNetwork(async()=>{throw new Error("offline");});
   const cached=await w.request(url);assert.equal(cached.headers.get("X-Untracked-Cached"),"1");
   assert.equal(await cached.text(),"feed");
@@ -44,7 +44,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=22","style.css?v=22","install.js?v=22"]){
+  for(const asset of ["app.js?v=23","style.css?v=23","install.js?v=23"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });

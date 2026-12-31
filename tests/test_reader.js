@@ -15,14 +15,17 @@ test("unsafe links and tracking params are rejected",()=>{
   assert.equal(run('cleanLink("javascript:alert(1)")'),null);
   assert.equal(run('cleanLink("https://example.com/a?utm_source=test&x=2#frag")'),"https://example.com/a?x=2");
 });
-test("more explicit interest yields higher score",()=>{
-  assert.equal(run(`pref.weights.AI=5; pref.weights.World=1;
-    const base={publishedAt:new Date().toISOString(),summary:"",source:"X"};
-    score({...base,title:"AI",topics:["AI"]})>score({...base,title:"News",topics:["World"]})`),true);
+test("Latest is the default and sorts solely by date, not interest or keyword rank",()=>{
+  assert.equal(run(`pref.weights.AI=5;pref.weights.World=1;pref.keywords="dopamine";
+    const base={summary:"",source:"X"};
+    data.articles=[{...base,id:"old",title:"dopamine AI",topics:["AI"],publishedAt:"2026-12-29"},{...base,id:"new",title:"World news",topics:["World"],publishedAt:"2026-12-30"}];
+    page==="Latest"&&filtered().map(a=>a.id).join("|")==="new|old"`),true);
 });
-test("local keywords boost matching stories",()=>{
-  assert.equal(run(`pref.keywords="dopamine";const base={publishedAt:new Date().toISOString(),summary:"",source:"X",topics:["Science"]};
-  score({...base,title:"dopamine study"})>score({...base,title:"cell study"})`),true);
+test("topic and keyword tabs remain explicit chronological filters",()=>{
+  assert.equal(run(`const base={summary:"",source:"X",topics:["Science"]};
+    data.articles=[{...base,id:"old",title:"dopamine study",publishedAt:"2026-12-28"},{...base,id:"new",title:"dopamine in mice",publishedAt:"2026-12-30"},{...base,id:"other",title:"World news",topics:["World"],publishedAt:"2026-12-31"}];
+    pref.keywords="dopamine";page="My keywords";const keywords=filtered().map(a=>a.id).join("|");
+    page="Science";keywords==="new|old"&&filtered().map(a=>a.id).join("|")==="new|old"`),true);
 });
 test("hidden and disabled stories disappear, saved stories remain",()=>{
   assert.equal(run(`const base={publishedAt:new Date().toISOString(),summary:"",topics:["Science"],title:"News"};
@@ -71,9 +74,9 @@ test("research result links require a valid PMC identifier",()=>{
 test("zero-weight topics disappear from navigation while fixed tabs remain",()=>{
   assert.equal(run(`for(const t of TOPICS)pref.weights[t]=0;
     pref.weights.Neuroscience=4;pref.weights.DIY=3;
-    navigationPages().join("|")`),"For you|Latest|Research|Neuroscience|DIY|Saved");
+    navigationPages().join("|")`),"Latest|Research|Neuroscience|DIY|Saved");
   assert.equal(run(`for(const t of TOPICS)pref.weights[t]=0;
-    pref.keywords="dopamine";navigationPages().join("|")`),"For you|Latest|Research|My keywords|Saved");
+    pref.keywords="dopamine";navigationPages().join("|")`),"Latest|Research|My keywords|Saved");
 });
 test("topic order persists and retains hidden topics for future re-enabling",()=>{
   assert.equal(run(`pref.topicOrder=moveTopic(pref.topicOrder,"St. Louis",0);
@@ -87,13 +90,18 @@ test("legacy and malformed topic order is repaired without losing any topic",()=
     const p=readPrefs();p.topicOrder.slice(0,2).join("|")==="AI|DIY"&&p.topicOrder.length===TOPICS.length&&TOPICS.every(t=>p.topicOrder.includes(t))`),true);
   assert.equal(run('readPrefs().topicOrder.join("|")===TOPICS.join("|")'),true);
 });
-test("zero-only stories are omitted from For you but shared tags and keywords still work",()=>{
+test("hidden topic tabs don't alter chronological Latest, while explicit excludes still work",()=>{
   assert.equal(run(`for(const t of TOPICS) pref.weights[t]=0;
     pref.weights.Neuroscience=4;pref.keywords="dopamine";
-    const base={publishedAt:new Date().toISOString(),summary:"",source:"X",title:"News"};
+    const base={publishedAt:"2026-12-30",summary:"",source:"X",title:"News"};
     data.articles=[{...base,id:"a",topics:["Science"]},{...base,id:"b",topics:["Science","Neuroscience"]},{...base,id:"c",topics:["AI"],title:"dopamine"}];
-    const matched=filtered().map(a=>a.id).sort().join("|");
-    page="Latest";matched==="b|c"&&filtered().length===3`),true);
+    const latest=filtered().length;page="Neuroscience";const neuroscience=filtered().map(a=>a.id).join("|");
+    page="Latest";pref.ignored="dopamine";latest===3&&neuroscience==="b"&&filtered().length===2`),true);
+});
+test("legacy preferences remove For you, restore Latest, and retain topic order and hidden topics",()=>{
+  assert.equal(run(`localStorage.setItem(KEY,JSON.stringify({tabOrder:["For you","DIY","Latest","Research","Science"],topicOrder:["DIY","Science"],weights:{Science:0,DIY:3},hiddenTabs:["Latest","Research"],keywords:"dopamine"}));
+    pref=readPrefs();
+    !pref.tabOrder.includes("For you")&&navigationPages().slice(0,2).join("|")==="DIY|Latest"&&!navigationPages().includes("Science")&&!navigationPages().includes("Research")&&pref.keywords==="dopamine"&&hideNavigationTab(pref,"Latest")===null`),true);
 });
 test("reordering settings rows moves the DOM and updates accessible positions",()=>{
   assert.equal(run(`const rows=["Science","Neuroscience","AI","DIY"].map(t=>{
@@ -116,12 +124,12 @@ test("direct tab ordering includes utility tabs and persists alongside topic ord
     ok&&navigationPages().join("|")===reordered.join("|")&&pref.topicOrder[0]==="DIY"`),true);
 });
 test("direct drag preserves hidden slots and rejects invalid orders",()=>{
-  assert.equal(run(`pref.weights.Science=0;pref.hiddenTabs=["Latest"];
+  assert.equal(run(`pref.weights.Science=0;pref.hiddenTabs=["Research"];
     const start=navigationPages(),reordered=moveTopic(start,"DIY",1);
-    const ok=reorderVisibleTabs(pref,reordered),invalid=reorderVisibleTabs(pref,["For you","DIY"]);
+    const ok=reorderVisibleTabs(pref,reordered),invalid=reorderVisibleTabs(pref,["Latest","DIY"]);
     const unchanged=navigationPages().join("|")===reordered.join("|");
     pref.weights.Science=3;pref.hiddenTabs=[];
-    ok&&!invalid&&unchanged&&navigationPages().includes("Latest")&&navigationPages().includes("Science")`),true);
+    ok&&!invalid&&unchanged&&navigationPages().includes("Research")&&navigationPages().includes("Science")`),true);
 });
 test("hiding a topic sets its weight to zero and undo restores its old weight",()=>{
   assert.equal(run(`pref.weights.DIY=3;const undo=hideNavigationTab(pref,"DIY");
@@ -131,7 +139,7 @@ test("hiding a topic sets its weight to zero and undo restores its old weight",(
 test("utility tab closes persist without destroying research interests or keywords",()=>{
   assert.equal(run(`pref.keywords="dopamine";const undo=hideNavigationTab(pref,"Research");
     hideNavigationTab(pref,"My keywords");writePrefs();pref=readPrefs();
-    !navigationPages().includes("Research")&&!navigationPages().includes("My keywords")&&pref.researchInterests.length===4&&pref.keywords==="dopamine"&&hideNavigationTab(pref,"For you")===null&&navigationPages().includes("For you")`),true);
+    !navigationPages().includes("Research")&&!navigationPages().includes("My keywords")&&pref.researchInterests.length===4&&pref.keywords==="dopamine"&&hideNavigationTab(pref,"Latest")===null&&navigationPages().includes("Latest")`),true);
 });
 test("settings topic reordering keeps utility tabs in their directly arranged slots",()=>{
   assert.equal(run(`const reordered=moveTopic(navigationPages(),"Saved",1);reorderVisibleTabs(pref,reordered);

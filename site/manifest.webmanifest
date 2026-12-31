@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Untracked News",
   "short_name": "Untracked News",
-  "description": "A personalized, privacy-first reader for free-to-read news and research.",
+  "description": "A chronological, privacy-first reader for free-to-read news and research.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

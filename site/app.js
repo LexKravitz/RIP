@@ -1,9 +1,8 @@
 "use strict";
 const TOPICS = ["Science","Neuroscience","AI","Technology","DIY","Privacy","World","US","St. Louis"];
-const UTILITY_TABS=["Latest","Research","My keywords","Saved"];
-const ALL_TABS=["For you","Latest","Research","My keywords",...TOPICS,"Saved"];
+const UTILITY_TABS=["Research","My keywords","Saved"];
+const ALL_TABS=["Latest","Research","My keywords",...TOPICS,"Saved"];
 const DISPLAY = {"US":"U.S."};
-const DESCRIPTIONS = {"For you":"Ranked by your interests, not your clicks.","Latest":"All stories in reverse chronological order.","Saved":"Stories you have explicitly bookmarked on this device.","St. Louis":"Local St. Louis news and Missouri coverage."};
 const KEY = "newsreader.preferences.v1";
 const STARTER_RESEARCH = [
   {name:"Dopamine",keywords:"dopamine, dopaminergic, D1R, D2R, mesolimbic"},
@@ -103,7 +102,7 @@ function normalizeArticle(a){
   const url=cleanLink(a.url); if(!url || !Number.isFinite(Date.parse(a.publishedAt))) return null;
   return {id:a.id,title:a.title.slice(0,240),source:a.source.slice(0,100),summary:typeof a.summary==="string"?a.summary.slice(0,300):"",url,publishedAt:a.publishedAt,topics:Array.isArray(a.topics)?a.topics.filter(t=>TOPICS.includes(t)):[],feedId:typeof a.feedId==="string"?a.feedId:""};
 }
-let pref=readPrefs(), page="For you", query="", limit=24;
+let pref=readPrefs(), page="Latest", query="", limit=24;
 let data={articles:[],sources:[],feeds:{},generatedAt:null}, loading=true, error="", toastTimer;
 const RESEARCH_THEMES=["All papers","Intersection","Dopamine","Basal ganglia","Feeding & obesity","Mouse studies"];
 let research={papers:[],generatedAt:null}, researchLoading=false, researchLoaded=false, researchError="", researchTheme=pref.researchInterests.length?"My interests":"All papers",researchSort="relevance";
@@ -119,7 +118,6 @@ function toast(text, action=null){
 function applyTheme(){document.documentElement.dataset.theme=pref.theme;}
 function terms(text){return [...new Set(text.split(",").map(t=>t.trim().toLowerCase()).filter(Boolean))].slice(0,60);}
 function hay(a){return (a.title+" "+a.summary+" "+a.topics.join(" ")+" "+a.source).toLowerCase();}
-function age(a){return Math.max(0,(Date.now()-Date.parse(a.publishedAt))/3600000);}
 function relativeDate(s){
   if(!s) return "not yet updated";
   const hours=Math.max(0,(Date.now()-Date.parse(s))/3600000);
@@ -129,30 +127,6 @@ function relativeDate(s){
   return new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).format(new Date(s));
 }
 function hits(a,list){const h=hay(a);return list.filter(t=>h.includes(t));}
-function score(a){
-  const matched=hits(a,terms(pref.keywords));
-  const high=Math.max(0,...a.topics.map(t=>pref.weights[t]||0));
-  return high*9+Math.min(30,matched.length*12)+18*Math.exp(-age(a)/36);
-}
-function reason(a){
-  const match=hits(a,terms(pref.keywords))[0];if(match)return "Matches "+match;
-  const ranked=[...a.topics].sort((x,y)=>(pref.weights[y]||0)-(pref.weights[x]||0));
-  return ranked.length && pref.weights[ranked[0]]>0 ? "Interest: "+(DISPLAY[ranked[0]]||ranked[0]):"Recent story";
-}
-function rankDiverse(list){
-  const pool=[...list].sort((a,b)=>score(b)-score(a)), out=[];
-  // Soft diversity penalty across the previous six stories.
-  while(pool.length){
-    let best=0,bestScore=-Infinity;
-    for(let i=0;i<Math.min(pool.length,60);i++){
-      const a=pool[i], recent=out.slice(-6);
-      const penalty=recent.filter(x=>x.source===a.source).length*7 + recent.filter(x=>x.topics[0]===a.topics[0]).length*1.3;
-      const s=score(a)-penalty;if(s>bestScore){bestScore=s;best=i;}
-    }
-    out.push(pool.splice(best,1)[0]);
-  }
-  return out;
-}
 const STOP = new Set("the a an to of in is for on and or as by with from at new after are be has have it that this says says will about why how what who over into more its".split(" "));
 function titleTokens(s){return new Set(s.toLowerCase().replace(/[^a-z0-9]+/g," ").split(" ").filter(t=>t.length>2&&!STOP.has(t)));}
 function similar(a,b){
@@ -174,11 +148,10 @@ function filtered(){
   const src=page==="Saved"?Object.values(pref.saved):data.articles;
   const excluded=terms(pref.ignored),q=query.trim().toLowerCase();
   let list=src.filter(a=>page==="Saved"||(!pref.hidden.includes(a.id)&&!pref.disabled.includes(a.source)&&!hits(a,excluded).length));
-  if(page==="For you") list=list.filter(a=>a.topics.some(t=>pref.weights[t]>0)||hits(a,terms(pref.keywords)).length);
-  else if(page==="My keywords")list=list.filter(a=>hits(a,terms(pref.keywords)).length);
+  if(page==="My keywords")list=list.filter(a=>hits(a,terms(pref.keywords)).length);
   else if(TOPICS.includes(page)) list=list.filter(a=>a.topics.includes(page));
   if(q)list=list.filter(a=>hay(a).includes(q));
-  return page==="For you"?rankDiverse(list):[...list].sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+  return [...list].sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
 }
 function link(a,label,cls){
   const anchor=el("a",cls,label);anchor.href=a.url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.referrerPolicy="no-referrer";return anchor;
@@ -202,13 +175,11 @@ function story(group,index){
   const card=el("article", "story");
   const meta=el("div","meta");meta.append(el("span","source",a.source),el("span","dot","·"),el("time","",relativeDate(a.publishedAt)));
   meta.querySelector("time").dateTime=a.publishedAt;
-  const shownTopics=page==="For you"?a.topics.filter(t=>pref.weights[t]>0):a.topics;
-  for(const t of shownTopics.slice(0,3))meta.append(el("span","topic",DISPLAY[t]||t));
+  for(const t of a.topics.slice(0,3))meta.append(el("span","topic",DISPLAY[t]||t));
   card.append(meta);
   const h=el("h2");h.append(link(a,a.title,"headline"));card.append(h);
   if(a.summary)card.append(el("p","summary",a.summary));
   const footer=el("div","story-bottom");footer.append(link(a,"Read article ↗","read-link"));
-  if(page==="For you") footer.append(el("span","reason",reason(a)));
   const actions=el("div","story-actions");
   const saved=!!pref.saved[a.id];
   actions.append(action(saved?"Saved":"Save",saved?"★":"☆",()=>bookmark(a),saved));
@@ -229,7 +200,7 @@ function showPage(t){
 }
 function closeNavigationTab(name){
   const undo=hideNavigationTab(pref,name);if(!undo)return;
-  if(page===name){page="For you";query="";$("search").value="";limit=24;}
+  if(page===name){page="Latest";query="";$("search").value="";limit=24;}
   writePrefs();render();
   toast((DISPLAY[name]||name)+" hidden. Restore in Settings.",{label:"Undo",run:()=>{undo();writePrefs();render();}});
 }
@@ -246,7 +217,7 @@ function renderNav(){
     b.setAttribute("aria-description","Alt plus left or right arrow moves this tab.");
     if(page===name)b.setAttribute("aria-current","page");
     b.addEventListener("click",()=>showPage(name));item.append(b);
-    if(name!=="For you"){
+    if(name!=="Latest"){
       const close=el("button","nav-close","×");close.type="button";close.title="Hide "+(DISPLAY[name]||name);
       close.setAttribute("aria-label","Hide "+(DISPLAY[name]||name)+" tab");
       close.addEventListener("click",()=>closeNavigationTab(name));item.append(close);
@@ -476,7 +447,7 @@ function setInterestRows(interests){
   $("researchInterests").replaceChildren();$("addInterest").disabled=false;
   interests.forEach(addInterestRow);
 }
-// A dedicated grip leaves the sliders and scrolling independent of reordering.
+// A dedicated grip leaves the checkboxes and scrolling independent of reordering.
 function weightRows(container){return [...container.querySelectorAll(".weight-row")];}
 function weightOrder(container){return weightRows(container).map(row=>row.dataset.topic);}
 function updateWeightGrips(container){
@@ -550,10 +521,10 @@ function wireWeightReordering(container){
 function openSettings(){
   const weights=$("weights");weights.replaceChildren();
   for(const t of normalizeTopicOrder(pref.topicOrder)){
-    const row=el("div","weight-row"),grip=el("button","weight-grip","⠿"),lab=el("label","",DISPLAY[t]||t),input=el("input"),o=el("output","",pref.weights[t]);
+    const row=el("div","weight-row"),grip=el("button","weight-grip","⠿"),lab=el("label","",DISPLAY[t]||t),input=el("input");
     row.dataset.topic=t;row.classList.toggle("weight-off",pref.weights[t]===0);
     grip.type="button";grip.title="Drag to reorder, or use the up/down arrow keys";grip.setAttribute("aria-describedby","newsOrderHint");
-    const id="weight-"+t.replace(/\W+/g,"-");lab.htmlFor=id;input.type="range";input.min="0";input.max="5";input.step="1";input.value=pref.weights[t];input.id=id;input.dataset.topic=t;o.htmlFor=id;input.addEventListener("input",()=>{o.value=input.value;row.classList.toggle("weight-off",Number(input.value)===0);});row.append(grip,lab,input,o);weights.append(row);
+    const id="weight-"+t.replace(/\W+/g,"-");lab.htmlFor=id;input.type="checkbox";input.checked=pref.weights[t]>0;input.id=id;input.dataset.topic=t;input.addEventListener("change",()=>row.classList.toggle("weight-off",!input.checked));row.append(grip,lab,input);weights.append(row);
   }
   updateWeightGrips(weights);
   const utilities=$("utilityTabs");utilities.replaceChildren();
@@ -572,7 +543,7 @@ function openSettings(){
   $("settingsDialog").showModal();
 }
 function saveSettings(){
-  for(const n of $("weights").querySelectorAll("input"))pref.weights[n.dataset.topic]=Number(n.value);
+  for(const n of $("weights").querySelectorAll("input"))pref.weights[n.dataset.topic]=n.checked?Math.max(1,pref.weights[n.dataset.topic]):0;
   pref.topicOrder=normalizeTopicOrder(weightOrder($("weights")));
   pref.tabOrder=normalizeTabOrder(pref.tabOrder,pref.topicOrder);
   pref.hiddenTabs=[...$("utilityTabs").querySelectorAll("input")].filter(n=>!n.checked).map(n=>n.dataset.page);
@@ -581,7 +552,7 @@ function saveSettings(){
   const interests=rows.map(row=>({name:row.querySelector(".interest-name").value,keywords:row.querySelector(".interest-keywords").value}));
   pref.researchInterests=normalizeInterests(interests);
   researchTheme=pref.researchInterests.length?"My interests":"All papers";
-  if(!navigationPages().includes(page)){page="For you";query="";$("search").value="";}
+  if(!navigationPages().includes(page)){page="Latest";query="";$("search").value="";}
   const checks=[...$("sources").querySelectorAll("input")];if(checks.length)pref.disabled=checks.filter(n=>!n.checked).map(n=>n.dataset.publisher);
   applyTheme();writePrefs();$("settingsDialog").close();limit=24;render();toast("Preferences saved locally.");
 }
@@ -608,5 +579,5 @@ $("closePrivacy").addEventListener("click",()=>$("privacyDialog").close());
 $("saveSettings").addEventListener("click",saveSettings);
 $("more").addEventListener("click",()=>{limit+=24;render();});
 $("search").addEventListener("input",e=>{query=e.target.value;limit=24;render();});
-$("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories and dismissals on this device?")){pref=cloneDefault();researchTheme="My interests";if(page==="My keywords")page="For you";writePrefs();applyTheme();$("settingsDialog").close();render();toast("Local data reset.");}});
+$("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories and dismissals on this device?")){pref=cloneDefault();researchTheme="My interests";if(!navigationPages().includes(page)){page="Latest";query="";$("search").value="";limit=24;}writePrefs();applyTheme();$("settingsDialog").close();render();toast("Local data reset.");}});
 applyTheme();load();

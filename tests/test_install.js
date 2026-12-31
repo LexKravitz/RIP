@@ -19,7 +19,7 @@ function worker(){
   const cache={match:async key=>stored.get(key),put:async(key,value)=>{stored.set(key,value);},addAll:async()=>{}};
   let network=async()=>new Response("feed");
   const scope="https://example.test/UntrackedNews/";
-  const ctx={URL,Request,Response,fetch:(request)=>network(request),caches:{open:async()=>cache,match:async key=>stored.get(key)},
+  const ctx={URL,Request,Response,Headers,fetch:(request)=>network(request),caches:{open:async()=>cache,match:async key=>stored.get(key)},
     self:{registration:{scope},addEventListener:(name,fn)=>{handlers[name]=fn;}}};
   vm.runInNewContext(read("sw.js"),ctx);
   function request(url,mode="cors",method="GET"){let result;handlers.fetch({request:{url,mode,method},respondWith:p=>{result=p;}});return result;}
@@ -36,14 +36,15 @@ test("shared snapshots use network first and a cached copy offline",async()=>{
   const w=worker(),url="https://example.test/UntrackedNews/feed.json";
   assert.equal(await (await w.request(url)).text(),"feed");
   w.setNetwork(async()=>{throw new Error("offline");});
-  assert.equal(await (await w.request(url)).text(),"feed");
+  const cached=await w.request(url);assert.equal(cached.headers.get("X-Untracked-Cached"),"1");
+  assert.equal(await cached.text(),"feed");
 });
 test("versioned app shell falls back locally for install link navigation",async()=>{
   const w=worker(),home="https://example.test/UntrackedNews/";
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=18","style.css?v=18","install.js?v=18"]){
+  for(const asset of ["app.js?v=19","style.css?v=19","install.js?v=19"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -111,4 +112,5 @@ test("future browser install API is invoked directly when supported",async()=>{
   assert.equal(called,1);
   assert.match(nodes.installStatus.textContent,/Installation requested/);
 });
+
 

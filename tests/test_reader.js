@@ -146,3 +146,117 @@ test("settings topic reordering keeps utility tabs in their directly arranged sl
     pref.topicOrder=moveTopic(pref.topicOrder,"DIY",0);pref.tabOrder=normalizeTabOrder(pref.tabOrder,pref.topicOrder);
     navigationPages()[1]==="Saved"&&navigationPages().filter(t=>TOPICS.includes(t))[0]==="DIY"`),true);
 });
+
+
+test("dismissals persist past 1500 IDs, and hide papers, news and saved copies",()=>{
+  assert.equal(run(`const a={id:"news-one",title:"News",summary:"",source:"X",topics:[],url:"https://example.com/story",publishedAt:"2026-12-31"};
+    const p=normalizePaper({id:"paper-pmc123",pmcid:"PMC123",title:"Paper",publishedAt:"2026-12-31"});
+    data.articles=[a];research.papers=[p];researchTheme="All papers";
+    pref.hidden=Array.from({length:1700},(_,i)=>"old-"+i);
+    pref.saved[a.id]=a;pref.saved[p.id]=asBookmark(p);
+    const undoNews=dismissArticle(a),undoPaper=dismissArticle(p);
+    page="Latest";const newsHidden=filtered().length===0;
+    page="Saved";const savedHidden=filtered().length===0;
+    const paperHidden=paperResults().length===0;
+    undoPaper();const paperRestored=paperResults().length===1&&!!pref.saved[p.id];
+    undoNews();page="Latest";const newsRestored=filtered().length===1&&!!pref.saved[a.id];
+    dismissArticle(a);dismissArticle(p);writePrefs();pref=readPrefs();
+    newsHidden&&savedHidden&&paperHidden&&paperRestored&&newsRestored&&pref.hidden.includes("old-0")&&pref.hidden.includes(a.id)&&pref.hidden.includes(p.id)&&pref.hidden.length===1702&&!pref.saved[a.id]&&!pref.saved[p.id]`),true);
+});
+test("existing saved but dismissed articles no longer reappear in Saved",()=>{
+  assert.equal(run(`const a={id:"hidden",title:"News",source:"X",summary:"",topics:[],publishedAt:"2026-12-31"};
+    pref.saved[a.id]=a;pref.hidden=[a.id];page="Saved";filtered().length`),0);
+});
+test("paper results reuse a cached sort and invalidate when filters or dismissals change",()=>{
+  assert.equal(run(`const p=normalizePaper({id:"paper-pmc123",pmcid:"PMC123",title:"Dopamine",publishedAt:"2026-12-31"});
+    research.papers=[p];researchTheme="All papers";const first=paperResults();
+    const reused=paperResults()===first;const undo=dismissArticle(p);
+    const hidden=paperResults().length===0;undo();const restored=paperResults().length===1;
+    query="not a match";reused&&hidden&&restored&&paperResults().length===0`),true);
+});
+
+const researchURL="https://lexkravitz.github.io/UntrackedNews/research.json";
+const snapshot=(id)=>({schemaVersion:1,generatedAt:"2026-12-31T12:00:00Z",papers:[{id:"paper-pmc"+id,pmcid:"PMC"+id,title:"Dopamine in mice",publishedAt:"2026-12-31"}]});
+function researchContext(storage,fetcher,cached=true){
+  const cache={match:async key=>storage.get(key)?.clone(),put:async(key,response)=>storage.set(key,response.clone())};
+  const vmctx=vm.createContext({URL,Date,Intl,console,Response,location:{href:"https://lexkravitz.github.io/UntrackedNews/?install=1"},
+    localStorage:{getItem:()=>null},caches:{open:async name=>{assert.equal(name,"newsreader-pwa-feeds-v1");if(!cached)throw Error("disabled");return cache;}},fetch:fetcher});
+  vm.runInContext(code,vmctx);
+  vm.runInContext("render=()=>{};researchTheme='All papers'",vmctx);
+  return source=>vm.runInContext(source,vmctx);
+}
+test("research downloads once, uses persistent Cache Storage after reload, and refresh only on request",async()=>{
+  const stored=new Map();let calls=0;
+  const fetcher=async(url,opts)=>{
+    assert.equal(url,"./research.json");assert.equal(opts.credentials,"omit");assert.equal(opts.referrerPolicy,"no-referrer");
+    return Response.json(snapshot(++calls));
+  };
+  let execute=researchContext(stored,fetcher);
+  await execute("loadResearch()");assert.equal(calls,1);assert.ok(stored.has(researchURL));
+  assert.equal(execute("research.papers[0].id"),"paper-pmc1");
+  await execute("loadResearch()");assert.equal(calls,1);
+  execute=researchContext(stored,fetcher);
+  await execute("loadResearch()");assert.equal(calls,1);assert.equal(execute("researchFromCache"),true);
+  execute("query='dopamine';paperResults()");assert.equal(calls,1);
+  await execute("loadResearch(true)");assert.equal(calls,2);assert.equal(execute("research.papers[0].id"),"paper-pmc2");
+  const later=researchContext(stored,fetcher);await later("loadResearch()");
+  assert.equal(calls,2);assert.equal(later("research.papers[0].id"),"paper-pmc2");
+});
+test("invalid cache falls back to download; a failed refresh retains the last valid index",async()=>{
+  const stored=new Map([[researchURL,Response.json({schemaVersion:999})]]);let calls=0;
+  const execute=researchContext(stored,async()=>{if(++calls>1)throw Error("offline");return Response.json(snapshot(5));});
+  await execute("loadResearch()");assert.equal(execute("research.papers[0].id"),"paper-pmc5");
+  await execute("loadResearch(true)");assert.equal(execute("research.papers[0].id"),"paper-pmc5");
+  assert.match(execute("researchError"),/Could not load/);
+});
+test("offline worker fallback retains the cached index and accurately identifies it",async()=>{
+  const stored=new Map([[researchURL,Response.json(snapshot(7))]]);
+  const execute=researchContext(stored,async()=>Response.json(snapshot(7),{headers:{"X-Untracked-Cached":"1"}}));
+  await execute("loadResearch()");await execute("loadResearch(true)");
+  assert.equal(execute("researchFromCache"),true);
+  assert.match(execute("researchError"),/Could not refresh/);
+  assert.equal(execute("research.papers[0].id"),"paper-pmc7");
+});
+test("research still loads and works in memory if browser cache is unavailable",async()=>{
+  let calls=0;const execute=researchContext(new Map(),async()=>Response.json(snapshot(++calls)),false);
+  await execute("loadResearch()");await execute("loadResearch()");
+  assert.equal(calls,1);assert.equal(execute("research.papers[0].id"),"paper-pmc1");
+});
+test("touch swipe only accepts a deliberate horizontal left swipe",()=>{
+  assert.equal(run('swipeIntent(-40,2)==="left"&&swipeIntent(-10,40)==="cancel"&&swipeIntent(40,2)==="cancel"&&swipeIntent(-3,4)==="pending"'),true);
+  assert.equal(run('swipeDismissed(-100,5,350)&&!swipeDismissed(-40,5,350)&&!swipeDismissed(-100,90,350)&&!swipeDismissed(120,5,350)'),true);
+});
+function swipeHarness(){
+  const listeners={},classes=new Set(),scheduled=[];
+  const card={classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},style:{setProperty(){},removeProperty(){}},
+    addEventListener:(k,fn)=>listeners[k]=fn,setPointerCapture(){this.captured=true;},hasPointerCapture(){return !!this.captured;},releasePointerCapture(){this.captured=false;},getBoundingClientRect:()=>({width:350})};
+  const target={closest:sel=>sel===".swipe-dismiss"?card:null};
+  let hidden=0;
+  const ctx=vm.createContext({URL,Date,Intl,console,localStorage:{getItem:()=>null},card,onDismiss:()=>hidden++,setTimeout:fn=>scheduled.push(fn)});
+  vm.runInContext(code,ctx);vm.runInContext("wireSwipeDismiss(card,onDismiss)",ctx);
+  const event=(name,x,y,options={})=>{
+    const e={target,clientX:x,clientY:y,button:0,pointerId:1,isPrimary:true,pointerType:"touch",cancelable:true,preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;},...options};
+    listeners[name](e);return e;
+  };
+  return {event,card,classes,flush:()=>{while(scheduled.length)scheduled.shift()();},hidden:()=>hidden};
+}
+test("swipe gesture suppresses the synthesized headline click and dismisses the card once",()=>{
+  const h=swipeHarness();
+  h.event("pointerdown",220,100);h.event("pointermove",110,102);
+  assert.ok(h.classes.has("swipe-dragging"));
+  // Touch pointers can lose implicit capture on the headline when capture is
+  // transferred to the card. That must not cancel the actual card's gesture.
+  h.event("lostpointercapture",110,102);
+  h.event("pointerup",100,104);
+  assert.ok(h.classes.has("swipe-dismissed"));
+  const click=h.event("click",100,104);assert.ok(click.prevented&&click.stopped);
+  h.flush();assert.equal(h.hidden(),1);
+});
+test("vertical scrolling, right swipe, short swipe, mouse selection, nested controls and cancellation never dismiss",()=>{
+  const h=swipeHarness();
+  for(const [endX,endY,opts] of [[212,220,{}],[320,100,{}],[190,102,{}],[100,102,{pointerType:"mouse"}],[100,102,{target:{closest:()=>({})}}]]){
+    h.event("pointerdown",220,100,opts);h.event("pointermove",endX,endY,opts);h.event("pointerup",endX,endY,opts);
+  }
+  h.event("pointerdown",220,100);h.event("pointermove",100,100);h.event("pointercancel",100,100);h.event("pointerup",100,100);
+  h.flush();assert.equal(h.hidden(),0);assert.equal(h.classes.has("swipe-dismissed"),false);
+});

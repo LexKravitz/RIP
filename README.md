@@ -10,8 +10,8 @@ No account. No ads. No personalized news ranking.
 
 - Open **Latest** for the newest headlines, or choose a topic you care about.
 - Tap a headline to read the available text-only article, without common caption, newsletter, topic-tag and related-story clutter. Open the original article on its original website whenever you want.
-- Use **Research** to discover and search open-access scientific papers.
-- Save interesting stories for later.
+- Use **Research** to discover and search open-access scientific papers. The shared research index is cached on your device; use its refresh arrow to download the latest snapshot.
+- Save interesting stories for later. Swipe left or tap × to permanently dismiss a story or paper on this device; Undo reverses an accidental dismissal.
 - Drag tabs to rearrange them, or tap × to hide them.
 - Open **Settings** to choose topics, add keywords, customize research interests, and switch publishers on or off.
 
@@ -49,4 +49,5 @@ python3 -m http.server --directory site 8080
 Visit [http://localhost:8080](http://localhost:8080). The collectors use Python's standard library. To publish a fork, enable GitHub Pages with GitHub Actions as its source and run **Refresh and publish Untracked News**.
 
 Article text belongs to its publishers. The app is a link and preview reader, not an article mirror; publisher access restrictions and content-use policies take precedence.
+
 

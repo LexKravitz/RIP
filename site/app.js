@@ -29,7 +29,10 @@ function readPrefs(){
     if(typeof p.previewEnabled==="boolean")result.previewEnabled=p.previewEnabled;
     if(typeof p.previewWorker==="string")result.previewWorker=normalizePreviewWorker(p.previewWorker)||DEFAULT_PREVIEW_WORKER;
     for(const k of ["keywords","ignored"]) if(typeof p[k]==="string") result[k]=p[k].slice(0,1000);
-    for(const k of ["disabled","hidden"]) if(Array.isArray(p[k])) result[k]=p[k].filter(x=>typeof x==="string").slice(-1500);
+    if(Array.isArray(p.disabled))result.disabled=p.disabled.filter(x=>typeof x==="string");
+    // Keep dismissed IDs for the lifetime of this device's storage, not just
+    // the last 1,500. They never leave the browser.
+    if(Array.isArray(p.hidden))result.hidden=[...new Set(p.hidden.filter(x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,80}$/.test(x)))];
     if(p.saved&&typeof p.saved==="object"&&!Array.isArray(p.saved)) {
       for(const item of Object.values(p.saved).slice(-500)) {const a=normalizeArticle(item); if(a) result.saved[a.id]=a;}
     }
@@ -109,10 +112,10 @@ function normalizeArticle(a){
 let pref=readPrefs(), page="Latest", query="", limit=24;
 let data={articles:[],sources:[],feeds:{},generatedAt:null}, loading=true, error="", toastTimer;
 const RESEARCH_THEMES=["All papers","Intersection","Dopamine","Basal ganglia","Feeding & obesity","Mouse studies"];
-let research={papers:[],generatedAt:null}, researchLoading=false, researchLoaded=false, researchError="", researchTheme=pref.researchInterests.length?"My interests":"All papers",researchSort="relevance";
+let research={papers:[],generatedAt:null}, researchLoading=false, researchLoaded=false, researchFromCache=false, researchError="", researchTheme=pref.researchInterests.length?"My interests":"All papers",researchSort="relevance";
 function writePrefs(){
-  try {localStorage.setItem(KEY,JSON.stringify(pref));}
-  catch {toast("Storage is unavailable. Changes will last only until this tab closes.");}
+  try {localStorage.setItem(KEY,JSON.stringify(pref));return true;}
+  catch {toast("Storage is unavailable. Changes will last only until this tab closes.");return false;}
 }
 function toast(text, action=null){
   clearTimeout(toastTimer);const t=$("toast");t.replaceChildren(el("span","",text));
@@ -151,7 +154,8 @@ function clusters(articles){
 function filtered(){
   const src=page==="Saved"?Object.values(pref.saved):data.articles;
   const excluded=terms(pref.ignored),q=query.trim().toLowerCase();
-  let list=src.filter(a=>page==="Saved"||(!pref.hidden.includes(a.id)&&!pref.disabled.includes(a.source)&&!hits(a,excluded).length));
+  const dismissed=new Set(pref.hidden);
+  let list=src.filter(a=>!dismissed.has(a.id)&&(page==="Saved"||(!pref.disabled.includes(a.source)&&!hits(a,excluded).length)));
   if(page==="My keywords")list=list.filter(a=>hits(a,terms(pref.keywords)).length);
   else if(TOPICS.includes(page)) list=list.filter(a=>a.topics.includes(page));
   if(q)list=list.filter(a=>hay(a).includes(q));
@@ -373,9 +377,85 @@ function bookmark(a){
   else{pref.saved[a.id]=a;toast("Saved on this device.");}
   writePrefs();render();
 }
+function dismissArticle(a,settings=pref){
+  if(!a?.id||settings.hidden.includes(a.id))return null;
+  const wasSaved=settings.saved[a.id];
+  settings.hidden=[...settings.hidden,a.id];
+  delete settings.saved[a.id];
+  return ()=>{
+    settings.hidden=settings.hidden.filter(id=>id!==a.id);
+    if(wasSaved)settings.saved[a.id]=wasSaved;
+  };
+}
 function hide(a){
-  if(!pref.hidden.includes(a.id))pref.hidden.push(a.id);
-  writePrefs();render();toast("Story dismissed.",{label:"Undo",run:()=>{pref.hidden=pref.hidden.filter(x=>x!==a.id);writePrefs();render();}});
+  const undo=dismissArticle(a);
+  if(!undo)return;
+  const persisted=writePrefs();render();
+  toast(persisted?"Dismissed on this device.":"Dismissed for this session; storage is unavailable.",{label:"Undo",run:()=>{undo();writePrefs();render();}});
+}
+function dismissButton(a){
+  const b=el("button","dismiss-btn","×");b.type="button";
+  b.title="Dismiss permanently on this device";
+  b.setAttribute("aria-label","Dismiss "+a.title);
+  b.addEventListener("click",()=>hide(a));return b;
+}
+// Touch/pen only; don't confuse mouse selection with a swipe. Lock to a
+// deliberate leftward horizontal gesture and leave vertical scroll/pinch alone.
+function swipeIntent(dx,dy){
+  if(Math.abs(dx)<12&&Math.abs(dy)<12)return "pending";
+  if(dx<0&&-dx>Math.abs(dy)*1.5)return "left";
+  if(Math.abs(dy)>Math.abs(dx)*1.2||dx>=12)return "cancel";
+  return "pending";
+}
+function swipeDismissed(dx,dy,width){
+  return dx<=-Math.min(105,Math.max(64,width*.24))&&-dx>Math.abs(dy)*1.5;
+}
+function wireSwipeDismiss(card,onDismiss){
+  card.classList.add("swipe-dismiss");
+  let gesture=null,suppressUntil=0,committed=false;
+  const reset=()=>{
+    const prior=gesture;gesture=null;
+    if(prior&&card.hasPointerCapture?.(prior.id))card.releasePointerCapture(prior.id);
+    card.classList.remove("swipe-dragging");card.style.removeProperty("--swipe-x");
+  };
+  card.addEventListener("pointerdown",event=>{
+    if(committed||gesture||!event.isPrimary||event.button!==0||!["touch","pen"].includes(event.pointerType))return;
+    if(event.target.closest("button,input,select,textarea,summary,[contenteditable]")||event.target.closest(".swipe-dismiss")!==card)return;
+    gesture={id:event.pointerId,x:event.clientX,y:event.clientY,mode:"pending"};
+  });
+  card.addEventListener("pointermove",event=>{
+    if(!gesture||gesture.id!==event.pointerId)return;
+    const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+    if(gesture.mode==="pending"){
+      const intent=swipeIntent(dx,dy);
+      if(intent==="cancel"){reset();return;}
+      if(intent!=="left")return;
+      gesture.mode="left";card.classList.add("swipe-dragging");
+      try{card.setPointerCapture(event.pointerId);}catch{}
+    }
+    if(gesture.mode==="left"){
+      if(event.cancelable)event.preventDefault();
+      card.style.setProperty("--swipe-x",Math.min(0,dx)+"px");
+    }
+  });
+  card.addEventListener("pointerup",event=>{
+    if(!gesture||gesture.id!==event.pointerId)return;
+    const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+    const swiped=gesture.mode==="left",accepted=swiped&&swipeDismissed(dx,dy,card.getBoundingClientRect().width);
+    if(swiped){suppressUntil=Date.now()+350;if(event.cancelable)event.preventDefault();}
+    reset();
+    if(accepted){
+      committed=true;card.classList.add("swipe-dismissed");
+      // Leave the swiped element in the DOM just long enough to suppress a
+      // synthesized click on its headline or on another card beneath it.
+      setTimeout(onDismiss,140);
+    }
+  });
+  card.addEventListener("pointercancel",event=>{if(gesture?.id===event.pointerId)reset();});
+  card.addEventListener("lostpointercapture",event=>{if(event.target===card&&gesture?.id===event.pointerId)reset();});
+  card.addEventListener("click",event=>{
+    if(committed||Date.now()<suppressUntil){event.preventDefault();event.stopImmediatePropagation();}
+  },true);
 }
 function story(group,index){
   const a=group.primary;
@@ -390,18 +470,18 @@ function story(group,index){
   const actions=el("div","story-actions");
   const saved=!!pref.saved[a.id];
   actions.append(action(saved?"Saved":"Save",saved?"★":"☆",()=>bookmark(a),saved));
-  if(page!=="Saved") actions.append(action("Hide","×",()=>hide(a)));
+  actions.append(dismissButton(a));
   footer.append(actions);card.append(footer);
   if(group.other.length){
     const detail=el("details","coverage"), summaries=[...new Set(group.other.map(x=>x.source))];
     detail.append(el("summary","", "Similar coverage · "+summaries.join(", ")));
-    const ul=el("ul");for(const b of group.other){const li=el("li");li.append(previewLink(b,b.source+": "+b.title,""));ul.append(li);} detail.append(ul);card.append(detail);
+    const ul=el("ul");for(const b of group.other){const li=el("li","coverage-item");li.append(previewLink(b,b.source+": "+b.title,""),dismissButton(b));wireSwipeDismiss(li,()=>hide(b));ul.append(li);} detail.append(ul);card.append(detail);
   }
-  return card;
+  wireSwipeDismiss(card,()=>hide(a));return card;
 }
 function showPage(t){
-  page=t;limit=24;query="";$("search").value="";render();
-  if(t==="Research"&&!researchLoaded&&!researchLoading)loadResearch();
+  page=t;limit=24;query="";$("search").value="";
+  if(t==="Research"&&!researchLoaded&&!researchLoading)loadResearch();else render();
   window.scrollTo({top:0,behavior:"instant"});
   const selected=$("navigation").querySelector(".active");if(selected)selected.scrollIntoView({block:"nearest",inline:"nearest"});
 }
@@ -553,11 +633,21 @@ function paperScore(p,q){
   if(tokens.length){const match=title.includes(q.trim().toLowerCase());score+=match?25:0;score+=tokens.filter(t=>title.includes(t)).length*12;}
   return score;
 }
+let paperResultCache=null;
 function paperResults(){
-  const results=research.papers.filter(p=>paperMatches(p,query)&&researchFilter(p,researchTheme));
-  if(researchSort==="newest")return results.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
-  if(researchSort==="cited")return results.sort((a,b)=>(b.citedBy??-1)-(a.citedBy??-1)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
-  return results.sort((a,b)=>paperScore(b,query)-paperScore(a,query));
+  const cache=paperResultCache;
+  if(cache&&cache.papers===research.papers&&cache.interests===pref.researchInterests&&cache.hidden===pref.hidden&&cache.theme===researchTheme&&cache.sort===researchSort&&cache.query===query)return cache.result;
+  const dismissed=new Set(pref.hidden);
+  const results=research.papers.filter(p=>!dismissed.has(p.id)&&paperMatches(p,query)&&researchFilter(p,researchTheme));
+  if(researchSort==="newest")results.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+  else if(researchSort==="cited")results.sort((a,b)=>(b.citedBy??-1)-(a.citedBy??-1)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+  else{
+    // Score once per result, rather than repeatedly inside the comparator.
+    const scores=new Map(results.map(p=>[p,paperScore(p,query)]));
+    results.sort((a,b)=>scores.get(b)-scores.get(a));
+  }
+  paperResultCache={papers:research.papers,interests:pref.researchInterests,hidden:pref.hidden,theme:researchTheme,sort:researchSort,query,result:results};
+  return results;
 }
 function asBookmark(p){
   return {id:p.id,title:p.title.slice(0,240),source:p.journal.slice(0,100),summary:p.authors? p.authors.slice(0,280):p.summary,url:p.url,publishedAt:p.publishedAt,topics:["Science","Neuroscience"],feedId:"research"};
@@ -576,7 +666,7 @@ function paperCard(p){
   const footer=el("div","story-bottom");footer.append(link(p,"Read full paper ↗","read-link"));
   const actions=el("div","story-actions"),saved=!!pref.saved[p.id];
   actions.append(action(saved?"Saved":"Save",saved?"★":"☆",()=>bookmark(asBookmark(p)),saved));
-  footer.append(actions);card.append(footer);return card;
+  actions.append(dismissButton(p));footer.append(actions);card.append(footer);wireSwipeDismiss(card,()=>hide(p));return card;
 }
 function renderResearch(){
   const themes=$("researchThemes"),left=themes.scrollLeft;themes.replaceChildren();
@@ -586,7 +676,11 @@ function renderResearch(){
   themes.scrollLeft=left;
   $("researchSort").value=researchSort;
   const results=paperResults(),feed=$("feed");feed.replaceChildren();
-  $("feedStatus").textContent=researchLoading?"Loading open-access literature…":researchError?researchError:results.length+" papers · "+research.papers.length+" indexed · Updated "+relativeDate(research.generatedAt);
+  const counts=results.length+" papers · "+research.papers.length+" indexed · Updated "+relativeDate(research.generatedAt);
+  $("feedStatus").textContent=researchLoaded?counts+(researchLoading?" · Refreshing…":researchError?" · Refresh unavailable; showing saved index":researchFromCache?" · Cached":""):researchLoading?"Loading open-access literature…":researchError||"Research index not loaded";
+  $("researchRefresh").disabled=researchLoading;
+  $("researchRefresh").classList.toggle("is-refreshing",researchLoading);
+  $("researchRefresh").setAttribute("aria-busy",String(researchLoading));
   if(results.length)results.slice(0,limit).forEach(p=>feed.append(paperCard(p)));
   else{
     const empty=el("div","empty");
@@ -595,21 +689,50 @@ function renderResearch(){
   }
   $("more").hidden=results.length<=limit;$("more").textContent="Load more papers";
 }
-async function loadResearch(){
-  if(researchLoading)return;
-  researchLoading=true;researchError="";$("refresh").disabled=true;render();
+const RESEARCH_CACHE="newsreader-pwa-feeds-v1";
+function normalizeResearchIndex(d){
+  if(d?.schemaVersion!==1||!Array.isArray(d.papers))throw Error("Invalid research index");
+  const papers=d.papers.map(normalizePaper).filter(Boolean);
+  return {...d,papers};
+}
+function researchCacheURL(){return new URL("./research.json",location.href).href;}
+async function readResearchCache(){
   try{
+    const cache=await caches.open(RESEARCH_CACHE);
+    const r=await cache.match(researchCacheURL());
+    if(!r?.ok)return null;
+    return normalizeResearchIndex(await r.json());
+  }catch{return null;}
+}
+async function writeResearchCache(response){
+  try{const cache=await caches.open(RESEARCH_CACHE);await cache.put(researchCacheURL(),response);}catch{}
+}
+async function loadResearch(force=false){
+  if(researchLoading||(!force&&researchLoaded))return;
+  researchLoading=true;researchError="";render();
+  try{
+    // Cache-first on the initial visit, including across browser sessions.
+    // Only the explicit update button requests a newer shared snapshot.
+    if(!force){
+      const local=await readResearchCache();
+      if(local?.papers.length){research=local;researchLoaded=true;researchFromCache=true;return;}
+    }
     const r=await fetch("./research.json",{cache:"no-cache",credentials:"omit",referrerPolicy:"no-referrer"});
     if(!r.ok)throw new Error("Research index unavailable");
-    const d=await r.json();if(d.schemaVersion!==1||!Array.isArray(d.papers))throw new Error("Invalid index");
-    research={...d,papers:d.papers.map(normalizePaper).filter(Boolean)};researchLoaded=true;
+    const fromCache=r.headers?.get("X-Untracked-Cached")==="1",copy=fromCache?null:r.clone();
+    const next=normalizeResearchIndex(await r.json());
+    research=next;researchLoaded=true;researchFromCache=fromCache;
+    if(fromCache)researchError="Could not refresh the index.";
+    if(copy)await writeResearchCache(copy);
   }catch(e){researchError="Could not load the research index. Try refreshing.";}
-  finally{researchLoading=false;$("refresh").disabled=false;render();}
+  finally{researchLoading=false;render();}
 }
 function render(){
   $("today").textContent=new Intl.DateTimeFormat(undefined,{weekday:"long",month:"long",day:"numeric"}).format(new Date());
   $("pageTitle").textContent=DISPLAY[page]||page;
   const inResearch=page==="Research";$("researchControls").hidden=!inResearch;$("heading").classList.toggle("research",inResearch);
+  $("refresh").hidden=inResearch;$("refresh").disabled=loading;
+  $("researchRefresh").hidden=!inResearch;
   $("search").placeholder=inResearch?"Search papers, authors, keywords":"Filter stories";
   $("search").setAttribute("aria-label",inResearch?"Search research papers":"Filter stories");
   renderNav();
@@ -630,14 +753,14 @@ function render(){
   $("more").hidden=groups.length<=limit;
 }
 async function load(){
-  loading=true;error="";$("refresh").disabled=true;render();
+  loading=true;error="";render();
   try {
     const r=await fetch("./feed.json",{cache:"no-cache",credentials:"omit",referrerPolicy:"no-referrer"});
     if(!r.ok)throw new Error("Unable to load feed");
     const d=await r.json();if(d.schemaVersion!==1||!Array.isArray(d.articles))throw new Error("Unsupported feed");
     data={...d,articles:d.articles.map(normalizeArticle).filter(Boolean),sources:Array.isArray(d.sources)?d.sources.filter(s=>s&&typeof s.name==="string"):[],feeds:d.feeds||{}};
   } catch(e){error="Could not refresh headlines. Try again shortly.";}
-  finally{loading=false;$("refresh").disabled=false;render();}
+  finally{loading=false;render();}
 }
 function addInterestRow(interest={name:"",keywords:""}){
   const list=$("researchInterests");if(list.children.length>=10)return;
@@ -778,7 +901,8 @@ function openPrivacy(){
   if(!list.children.length)list.append(el("div","source-row","Awaiting first feed update."));
   $("privacyDialog").showModal();
 }
-$("refresh").addEventListener("click",()=>page==="Research"?loadResearch():load());
+$("refresh").addEventListener("click",()=>page==="Research"?loadResearch(true):load());
+$("researchRefresh").addEventListener("click",()=>loadResearch(true));
 $("researchSort").addEventListener("change",e=>{researchSort=e.target.value;limit=24;render();});
 $("settings").addEventListener("click",openSettings);
 wireWeightReordering($("weights"));
@@ -799,4 +923,5 @@ $("more").addEventListener("click",()=>{limit+=24;render();});
 $("search").addEventListener("input",e=>{query=e.target.value;limit=24;render();});
 $("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories and dismissals on this device?")){pref=cloneDefault();researchTheme="My interests";if(!navigationPages().includes(page)){page="Latest";query="";$("search").value="";limit=24;}writePrefs();applyTheme();$("settingsDialog").close();render();toast("Local data reset.");}});
 applyTheme();load();
+
 

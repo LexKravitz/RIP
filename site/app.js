@@ -4,13 +4,15 @@ const UTILITY_TABS=["Research","My keywords","Saved"];
 const ALL_TABS=["Latest","Research","My keywords",...TOPICS,"Saved"];
 const DISPLAY = {"US":"U.S."};
 const KEY = "newsreader.preferences.v1";
+// Set the public endpoint after deploying worker/preview.mjs. An empty value keeps RSS previews local.
+const DEFAULT_PREVIEW_WORKER = "";
 const STARTER_RESEARCH = [
   {name:"Dopamine",keywords:"dopamine, dopaminergic, D1R, D2R, mesolimbic"},
   {name:"Basal ganglia",keywords:"basal ganglia, striatum, striatal, nucleus accumbens, ventral pallidum, globus pallidus, substantia nigra, nigrostriatal"},
   {name:"Feeding & obesity",keywords:"feeding, obesity, obese, food intake, food reward, appetite, high-fat diet, overeating, adiposity, satiety, hunger"},
   {name:"Mouse studies",keywords:"mouse, mice, murine"}
 ];
-const DEFAULT = {researchInterests:STARTER_RESEARCH,topicOrder:TOPICS,tabOrder:ALL_TABS,hiddenTabs:[],weights:{Science:4,Neuroscience:4,AI:4,Technology:4,DIY:3,Privacy:2,World:2,US:2,"St. Louis":3},keywords:"",ignored:"",disabled:[],hidden:[],saved:{},theme:"dark",themeVersion:2};
+const DEFAULT = {previewWorker:DEFAULT_PREVIEW_WORKER,researchInterests:STARTER_RESEARCH,topicOrder:TOPICS,tabOrder:ALL_TABS,hiddenTabs:[],weights:{Science:4,Neuroscience:4,AI:4,Technology:4,DIY:3,Privacy:2,World:2,US:2,"St. Louis":3},keywords:"",ignored:"",disabled:[],hidden:[],saved:{},theme:"dark",themeVersion:2};
 const $ = id => document.getElementById(id);
 const el = (tag, cls, txt) => {
   const n=document.createElement(tag); if(cls) n.className=cls; if(txt!==undefined) n.textContent=txt; return n;
@@ -24,6 +26,7 @@ function readPrefs(){
     result.topicOrder=normalizeTopicOrder(p.topicOrder);
     result.tabOrder=normalizeTabOrder(p.tabOrder,result.topicOrder);
     result.hiddenTabs=normalizeHiddenTabs(p.hiddenTabs);
+    if(typeof p.previewWorker==="string")result.previewWorker=normalizePreviewWorker(p.previewWorker);
     for(const k of ["keywords","ignored"]) if(typeof p[k]==="string") result[k]=p[k].slice(0,1000);
     for(const k of ["disabled","hidden"]) if(Array.isArray(p[k])) result[k]=p[k].filter(x=>typeof x==="string").slice(-1500);
     if(p.saved&&typeof p.saved==="object"&&!Array.isArray(p.saved)) {
@@ -156,6 +159,61 @@ function filtered(){
 function link(a,label,cls){
   const anchor=el("a",cls,label);anchor.href=a.url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.referrerPolicy="no-referrer";return anchor;
 }
+function normalizePreviewWorker(raw){
+  try{
+    const u=new URL(raw.trim());
+    if(u.protocol!=="https:"||u.username||u.password||u.port||u.search||u.hash||
+      !/^untracked-preview\.[a-z0-9-]+\.workers\.dev$/.test(u.hostname)||
+      !["/","/preview","/preview/"].includes(u.pathname))return "";
+    return u.origin+"/preview";
+  }catch{return "";}
+}
+function previewLink(a,label,cls){
+  const anchor=link(a,label,cls);
+  anchor.addEventListener("click",event=>{
+    // Modified clicks remain normal direct publisher links.
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();openPreview(a);
+  });
+  return anchor;
+}
+let previewRequest=null;
+function stopPreview(){if(previewRequest){previewRequest.abort();previewRequest=null;}}
+function previewParagraphs(body,paragraphs){
+  body.replaceChildren();for(const para of paragraphs)body.append(el("p","",para));
+}
+async function openPreview(a){
+  stopPreview();
+  const dialog=$("previewDialog"),body=$("previewBody"),status=$("previewStatus");
+  $("previewTitle").textContent=a.title;
+  $("previewSource").textContent=[a.source||a.journal, a.publishedAt?new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric"}).format(new Date(a.publishedAt)):""].filter(Boolean).join(" · ");
+  $("previewAuthor").textContent=a.authors||"";
+  $("previewFull").href=a.url;
+  const summary=a.summary||"No excerpt was supplied by the publisher. Open the full page to read it.";
+  previewParagraphs(body,[summary]);
+  $("previewScroll").scrollTop=0;
+  status.textContent=pref.previewWorker?"Loading text preview…":"Publisher-provided preview";
+  if(!dialog.open)dialog.showModal();
+  if(!pref.previewWorker)return;
+  const controller=new AbortController();previewRequest=controller;
+  const timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+    const r=await fetch(pref.previewWorker,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({url:a.url}),credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",signal:controller.signal});
+    if(!r.ok)throw Error("Preview unavailable");
+    const data=await r.json();
+    if(previewRequest!==controller||!dialog.open)return;
+    if(!data.ok||!Array.isArray(data.paragraphs))throw Error("Preview unavailable");
+    const paragraphs=data.paragraphs.filter(x=>typeof x==="string"&&x.trim()).slice(0,8).map(s=>s.slice(0,4500));
+    let remaining=4500;const clipped=[];for(const para of paragraphs){if(remaining<=0)break;clipped.push(para.slice(0,remaining));remaining-=para.length;}
+    if(!clipped.length)throw Error("Preview unavailable");
+    previewParagraphs(body,clipped);
+    if(typeof data.author==="string"&&data.author.trim())$("previewAuthor").textContent=data.author.slice(0,240);
+    status.textContent="Text preview · Continue at the source";
+  }catch{
+    if(previewRequest===controller&&dialog.open)status.textContent="Full text preview unavailable · Publisher-provided excerpt";
+  }finally{clearTimeout(timeout);if(previewRequest===controller)previewRequest=null;}
+}
 function action(label,symbol,run,pressed=false){
   const b=el("button",pressed?"action saved":"action");b.type="button";b.setAttribute("aria-label",label);b.title=label;
   b.append(el("span","",symbol),el("span","action-label",label));
@@ -177,7 +235,7 @@ function story(group,index){
   meta.querySelector("time").dateTime=a.publishedAt;
   for(const t of a.topics.slice(0,3))meta.append(el("span","topic",DISPLAY[t]||t));
   card.append(meta);
-  const h=el("h2");h.append(link(a,a.title,"headline"));card.append(h);
+  const h=el("h2");h.append(previewLink(a,a.title,"headline"));card.append(h);
   if(a.summary)card.append(el("p","summary",a.summary));
   const footer=el("div","story-bottom");footer.append(link(a,"Read article ↗","read-link"));
   const actions=el("div","story-actions");
@@ -188,7 +246,7 @@ function story(group,index){
   if(group.other.length){
     const detail=el("details","coverage"), summaries=[...new Set(group.other.map(x=>x.source))];
     detail.append(el("summary","", "Similar coverage · "+summaries.join(", ")));
-    const ul=el("ul");for(const b of group.other){const li=el("li");li.append(link(b,b.source+": "+b.title+" ↗",""));ul.append(li);} detail.append(ul);card.append(detail);
+    const ul=el("ul");for(const b of group.other){const li=el("li");li.append(previewLink(b,b.source+": "+b.title,""));ul.append(li);} detail.append(ul);card.append(detail);
   }
   return card;
 }
@@ -360,7 +418,7 @@ function paperCard(p){
   meta.append(el("span","source",p.journal),el("span","dot","·"),el("time","",p.publishedAt.slice(0,4)),el("span","topic","Open access"));
   if(p.citedBy!==null)meta.append(el("span","dot","·"),el("span","",p.citedBy+" citations"));
   card.append(meta);
-  const h=el("h2");h.append(link(p,p.title,"headline"));card.append(h);
+  const h=el("h2");h.append(previewLink(p,p.title,"headline"));card.append(h);
   if(p.authors)card.append(el("p","paper-authors",p.authors.length>220?p.authors.slice(0,220).replace(/[^,]*$/,"")+" et al.":p.authors));
   if(p.summary)card.append(el("p","summary",p.summary));
   const themes=el("div","paper-themes");
@@ -535,6 +593,7 @@ function openSettings(){
   }
   setInterestRows(pref.researchInterests);
   $("keywords").value=pref.keywords;$("ignored").value=pref.ignored;$("theme").value=pref.theme;
+  $("previewWorker").value=pref.previewWorker;$("previewWorker").setCustomValidity("");
   const source=$("sources");source.replaceChildren();
   for(const name of [...new Set(data.sources.map(s=>s.name))].sort()){
     const row=el("label","source-row"),c=el("input");c.type="checkbox";c.checked=!pref.disabled.includes(name);c.dataset.publisher=name;row.append(el("span","",name),c);source.append(row);
@@ -543,6 +602,9 @@ function openSettings(){
   $("settingsDialog").showModal();
 }
 function saveSettings(){
+  const rawWorker=$("previewWorker").value.trim(),worker=normalizePreviewWorker(rawWorker);
+  if(rawWorker&&!worker){$("previewWorker").closest("details").open=true;$("previewWorker").setCustomValidity("Enter the HTTPS untracked-preview.<account>.workers.dev address.");$("previewWorker").reportValidity();return;}
+  pref.previewWorker=worker;
   for(const n of $("weights").querySelectorAll("input"))pref.weights[n.dataset.topic]=n.checked?Math.max(1,pref.weights[n.dataset.topic]):0;
   pref.topicOrder=normalizeTopicOrder(weightOrder($("weights")));
   pref.tabOrder=normalizeTabOrder(pref.tabOrder,pref.topicOrder);
@@ -575,6 +637,9 @@ $("starterInterests").addEventListener("click",()=>{if(!$("researchInterests").c
 $("clearInterests").addEventListener("click",()=>setInterestRows([]));
 $("about").addEventListener("click",openPrivacy);
 $("closeSettings").addEventListener("click",()=>$("settingsDialog").close());
+$("previewWorker").addEventListener("input",()=>$("previewWorker").setCustomValidity(""));
+$("closePreview").addEventListener("click",()=>$("previewDialog").close());
+$("previewDialog").addEventListener("close",stopPreview);
 $("closePrivacy").addEventListener("click",()=>$("privacyDialog").close());
 $("saveSettings").addEventListener("click",saveSettings);
 $("more").addEventListener("click",()=>{limit+=24;render();});

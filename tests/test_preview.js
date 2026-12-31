@@ -1,0 +1,130 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const origin="https://lexkravitz.github.io";
+const base="https://untracked-preview.test.workers.dev";
+const request=(url,from=origin)=>new Request(base+"/preview",{method:"POST",headers:{Origin:from,"Content-Type":"application/json",Cookie:"private=yes",Referer:"https://example.com/private"},body:JSON.stringify({url})});
+const mod=import("../worker/preview.mjs");
+test("Worker permits only approved exact HTTPS hosts and strips query/fragment",async()=>{
+  const {articleURL}=await mod;
+  assert.equal(articleURL("https://www.npr.org/2026/news?utm_source=foo#x").href,"https://www.npr.org/2026/news");
+  for(const u of ["http://npr.org/news","https://npr.org.evil.test/news","https://evil.npr.org/news","https://npr.org:77/news","https://name@npr.org/news","https://127.0.0.1/news","https://www.npr.org/account/settings","https://pmc.ncbi.nlm.nih.gov/about/"])assert.equal(articleURL(u),null,u);
+});
+test("robots product rules, longest matching path and explicit allow",async()=>{
+  const {robotsAllows}=await mod;
+  const r="User-agent: *\nDisallow: /private\nAllow: /private/public\nDisallow: /*.pdf$\n";
+  assert.equal(robotsAllows(r,new URL("https://npr.org/private/x")),false);
+  assert.equal(robotsAllows(r,new URL("https://npr.org/private/public")),true);
+  assert.equal(robotsAllows(r,new URL("https://npr.org/article.pdf")),false);
+  assert.equal(robotsAllows(r,new URL("https://npr.org/article")),true);
+  assert.equal(robotsAllows(r+"User-agent: UntrackedNewsPreview\nDisallow: /\n",new URL("https://npr.org/article")),false);
+});
+test("non-app origin and invalid URL never fetch the publisher",async()=>{
+  const {handle}=await mod;
+  const mustNotFetch=()=>{throw Error("should not fetch");};
+  assert.equal((await handle(request("https://npr.org/news","https://evil.example"),mustNotFetch)).status,403);
+  assert.equal((await handle(request("https://evil.example/article"),mustNotFetch)).status,400);
+});
+test("CORS preflight grants access only to the official app",async()=>{
+  const {handle}=await mod;
+  const res=await handle(new Request(base+"/preview",{method:"OPTIONS",headers:{Origin:origin}}));
+  assert.equal(res.status,204);assert.equal(res.headers.get("Access-Control-Allow-Origin"),origin);
+  assert.equal(res.headers.get("Access-Control-Allow-Methods"),"POST, OPTIONS");
+});
+test("Worker checks robots then fetches with fresh headers and no tracking query",async()=>{
+  const {handle}=await mod;const calls=[];
+  const fetcher=async(url,opts)=>{
+    calls.push(url);
+    assert.equal(opts.redirect,"manual");
+    assert.equal(opts.cache,"no-store");
+    assert.equal(opts.headers.Cookie,undefined);assert.equal(opts.headers.Referer,undefined);
+    assert.ok(opts.headers["User-Agent"].includes("UntrackedNewsPreview"));
+    return url.endsWith("robots.txt")?new Response("User-agent: *\nAllow: /"):new Response("<article>News</article>",{headers:{"Content-Type":"text/html"}});
+  };
+  const res=await handle(request("https://www.npr.org/news?id=track"),fetcher,async html=>({paragraphs:[html.replace(/<[^>]+>/g,"")],author:"Reporter"}));
+  assert.equal(res.headers.get("Cache-Control"),"no-store");
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"),origin);
+  assert.deepEqual(calls,["https://www.npr.org/robots.txt","https://www.npr.org/news"]);
+  assert.deepEqual(await res.json(),{ok:true,paragraphs:["News"],author:"Reporter"});
+});
+test("publisher disallow and unavailable robots block extraction",async()=>{
+  const {handle}=await mod;
+  for(const res of [new Response("User-agent: *\nDisallow: /"),new Response("denied",{status:403})]){
+    let calls=0;const r=await handle(request("https://www.npr.org/news"),async()=>{calls++;return res;},async()=>{throw Error("must not extract")});
+    assert.equal(calls,1);assert.equal((await r.json()).ok,false);
+  }
+});
+test("cross-publisher redirect and paywalled status fail safely",async()=>{
+  const {handle}=await mod;
+  for(const response of [new Response(null,{status:302,headers:{Location:"https://www.theguardian.com/world/article"}}),new Response("subscription",{status:402}),new Response("login",{status:403})]){
+    const calls=[];const r=await handle(request("https://www.npr.org/news"),async u=>{calls.push(u);return u.endsWith("robots.txt")?new Response("User-agent: *\nAllow: /"):response;});
+    assert.equal(calls.length,2);assert.equal((await r.json()).ok,false);
+  }
+});
+test("honors nosnippet and paywall signals before parsing native HTML",async()=>{
+  const {handle,extractExcerpt}=await mod;
+  assert.equal(await extractExcerpt('<script type="application/ld+json">{"isAccessibleForFree":false}</script>'),null);
+  assert.equal(await extractExcerpt('<article class="paywall"><p>Hidden story</p></article>'),null);
+  assert.equal(await extractExcerpt("<article><p>Text</p></article>","nosnippet"),null);
+  let extracted=false;
+  const r=await handle(request("https://npr.org/news"),async u=>u.endsWith("robots.txt")?new Response("",{status:404}):new Response("<article>text</article>",{headers:{"Content-Type":"text/html","X-Robots-Tag":"max-snippet:0"}}),async()=>{extracted=true;});
+  assert.equal(extracted,false);assert.equal((await r.json()).ok,false);
+});
+test("bounded excerpt prioritizes article paragraphs and removes duplicates",async()=>{
+  const {finishExcerpt}=await mod;
+  const p="An interesting article paragraph about public science. ".repeat(5);
+  const result=finishExcerpt([[p,p,p+"Second paragraph"],["irrelevant text"]]," A   Reporter ",280);
+  assert.ok(result.paragraphs.join(" ").length<=280);assert.equal(result.author,"A Reporter");
+  assert.equal(result.truncated,true);assert.equal(finishExcerpt([["short"]],"",4500),null);
+});
+test("oversize requests/responses are rejected",async()=>{
+  const {readBounded}=await mod;
+  await assert.rejects(readBounded(new Response("x".repeat(20)),10));
+});
+const app=fs.readFileSync(path.join(__dirname,"../site/app.js"),"utf8");
+const code=app.slice(0,app.indexOf('$("refresh").addEventListener'));
+function appContext(fetchImpl){
+  const nodes=new Map();
+  function node(tag=""){
+    return {tag,open:false,children:[],textContent:"",replaceChildren(...args){this.children=args;},append(x){this.children.push(x);},setAttribute(){},addEventListener(){},showModal(){this.open=true;}};
+  }
+  const context=vm.createContext({URL,Date,Intl,console,AbortController,setTimeout,clearTimeout,fetch:fetchImpl,
+    document:{createElement:node,getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}},
+    localStorage:{getItem:()=>null,setItem(){}}});
+  vm.runInContext(code,context);
+  return {nodes,run:expr=>vm.runInContext(expr,context)};
+}
+const article={title:"Test article",summary:"An RSS summary",source:"Publisher",url:"https://www.npr.org/news",publishedAt:"2026-12-31"};
+test("opening headline uses local excerpt without Worker",async()=>{
+  const c=appContext(()=>{throw Error("must not fetch");});
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(c.nodes.get("previewDialog").open,true);
+  assert.equal(c.nodes.get("previewTitle").textContent,article.title);
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,article.summary);
+  assert.equal(c.nodes.get("previewFull").href,article.url);
+});
+test("configured preview uses credential-free POST and renders plain text only",async()=>{
+  let requested=false;
+  const c=appContext(async(url,opts)=>{
+    requested=true;assert.equal(url,base+"/preview");assert.equal(opts.method,"POST");
+    assert.equal(opts.credentials,"omit");assert.equal(opts.referrerPolicy,"no-referrer");
+    assert.deepEqual(JSON.parse(opts.body),{url:article.url});
+    return {ok:true,json:async()=>({ok:true,paragraphs:["<script>never run</script>","Second paragraph"],author:"A Writer"})};
+  });
+  await c.run("pref.previewWorker=normalizePreviewWorker("+JSON.stringify(base)+");openPreview("+JSON.stringify(article)+")");
+  assert.ok(requested);assert.equal(c.nodes.get("previewBody").children[0].textContent,"<script>never run</script>");
+  assert.equal(c.nodes.get("previewAuthor").textContent,"A Writer");
+});
+test("failure preserves the excerpt and full page link",async()=>{
+  const c=appContext(async()=>{throw Error("network");});
+  await c.run("pref.previewWorker=normalizePreviewWorker("+JSON.stringify(base)+");openPreview("+JSON.stringify(article)+")");
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,article.summary);
+  assert.match(c.nodes.get("previewStatus").textContent,/unavailable/);
+  assert.equal(c.nodes.get("previewFull").href,article.url);
+});
+test("preview configuration refuses arbitrary hosts and paths",()=>{
+  const c=appContext(()=>{});
+  for(const value of ["https://evil.example","https://untracked-preview.test.workers.dev.evil.example","https://untracked-preview.test.workers.dev/path","http://untracked-preview.test.workers.dev","https://foo.test.workers.dev","https://untracked-preview.test.workers.dev/?key=abc"])assert.equal(c.run("normalizePreviewWorker("+JSON.stringify(value)+")"),"");
+  assert.equal(c.run("normalizePreviewWorker("+JSON.stringify(base)+")"),base+"/preview");
+});

@@ -84,12 +84,13 @@ test("oversize requests/responses are rejected",async()=>{
 });
 const app=fs.readFileSync(path.join(__dirname,"../site/app.js"),"utf8");
 const code=app.slice(0,app.indexOf('$("refresh").addEventListener'));
-function appContext(fetchImpl,saved=null){
+function appContext(fetchImpl,saved=null,clipboard=null){
   const nodes=new Map();
   function node(tag=""){
-    return {tag,open:false,children:[],textContent:"",replaceChildren(...args){this.children=args;},append(x){this.children.push(x);},setAttribute(){},addEventListener(){},showModal(){this.open=true;}};
+    return {tag,open:false,children:[],textContent:"",replaceChildren(...args){this.children=args;},append(x){this.children.push(x);},setAttribute(){},addEventListener(){},showModal(){this.open=true;},select(){},setSelectionRange(){},remove(){},focus(){}};
   }
   const context=vm.createContext({URL,Date,Intl,console,AbortController,setTimeout,clearTimeout,fetch:fetchImpl,
+    navigator:{clipboard},
     document:{createElement:node,getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}},
     localStorage:{getItem:()=>saved===null?null:JSON.stringify(saved),setItem(){}}});
   vm.runInContext(code,context);
@@ -187,4 +188,26 @@ test("successful preview reports extracted text and clearly marks truncated exce
     assert.equal(c.nodes.get("previewStatus").className,"preview-status preview-loaded");
     assert.equal(c.nodes.get("previewStatus").textContent,truncated?"✓ Article text loaded · Excerpt":"✓ Article text loaded · Text-only preview");
   }
+});
+
+test("copy article link writes the original URL and confirms success",async()=>{
+  let copied=null;
+  const c=appContext(()=>{}, {previewEnabled:false},{writeText:async text=>{copied=text;}});
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  await c.run("copyPreviewLink()");
+  assert.equal(copied,article.url);
+  assert.equal(c.nodes.get("previewCopyStatus").textContent,"Link copied");
+  assert.match(c.nodes.get("previewCopy").className,/is-copied/);
+  await c.run("openPreview("+JSON.stringify({...article,url:"https://www.npr.org/second"})+")");
+  assert.equal(c.nodes.get("previewCopyStatus").textContent,"");
+  assert.doesNotMatch(c.nodes.get("previewCopy").className,/is-copied/);
+});
+
+test("copy failure leaves the original URL accessible and never claims success",async()=>{
+  const c=appContext(()=>{}, {previewEnabled:false},{writeText:async()=>{throw Error("not allowed");}});
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  await c.run("copyPreviewLink()");
+  assert.match(c.nodes.get("previewCopyStatus").textContent,/Couldn’t copy/);
+  assert.doesNotMatch(c.nodes.get("previewCopy").className,/is-copied/);
+  assert.equal(c.nodes.get("previewFull").href,article.url);
 });

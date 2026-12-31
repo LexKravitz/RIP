@@ -199,6 +199,36 @@ function wirePreviewDismiss(dialog){
 function previewParagraphs(body,paragraphs){
   body.replaceChildren();for(const para of paragraphs)body.append(el("p","",para));
 }
+function resetPreviewCopy(){
+  $("previewCopy").className="icon-btn copy-link-btn";
+  $("previewCopy").setAttribute("aria-label","Copy article link");
+  $("previewCopyStatus").textContent="";
+}
+async function copyPreviewLink(){
+  const dialog=$("previewDialog"),url=$("previewFull").href;
+  if(!url)return;
+  let copied=false;
+  try{
+    if(typeof navigator!=="undefined"&&navigator.clipboard?.writeText){
+      await navigator.clipboard.writeText(url);copied=true;
+    }
+  }catch{}
+  if(!copied){
+    // Older/mobile browsers may lack the modern clipboard API.
+    let field=null;
+    try{
+      field=el("textarea","clipboard-fallback");field.value=url;field.readOnly=true;
+      dialog.append(field);field.select();field.setSelectionRange(0,url.length);
+      copied=!!document.execCommand("copy");
+    }catch{}finally{if(field)field.remove();}
+    if(dialog.open)$("previewCopy").focus();
+  }
+  // Ignore a completion from a preview that has since been closed/replaced.
+  if(!dialog.open||$("previewFull").href!==url)return;
+  $("previewCopyStatus").textContent=copied?"Link copied":"Couldn’t copy. Press and hold the full-page link to copy it.";
+  $("previewCopy").className="icon-btn copy-link-btn"+(copied?" is-copied":"");
+  $("previewCopy").setAttribute("aria-label",copied?"Article link copied":"Copy article link");
+}
 async function openPreview(a){
   stopPreview();
   const dialog=$("previewDialog"),body=$("previewBody"),status=$("previewStatus");
@@ -206,6 +236,7 @@ async function openPreview(a){
   $("previewSource").textContent=[a.source||a.journal, a.publishedAt?new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric"}).format(new Date(a.publishedAt)):""].filter(Boolean).join(" · ");
   $("previewAuthor").textContent=a.authors||"";
   $("previewFull").href=a.url;
+  resetPreviewCopy();
   const summary=typeof a.summary==="string"?a.summary.trim():"";
   previewParagraphs(body,[summary||"No publisher-provided excerpt is available."]);
   $("previewScroll").scrollTop=0;
@@ -667,6 +698,7 @@ $("about").addEventListener("click",openPrivacy);
 $("closeSettings").addEventListener("click",()=>$("settingsDialog").close());
 $("previewWorker").addEventListener("input",()=>$("previewWorker").setCustomValidity(""));
 $("closePreview").addEventListener("click",()=>$("previewDialog").close());
+$("previewCopy").addEventListener("click",copyPreviewLink);
 wirePreviewDismiss($("previewDialog"));
 $("previewDialog").addEventListener("close",()=>{if(!$("previewDialog").open)stopPreview();});
 $("closePrivacy").addEventListener("click",()=>$("privacyDialog").close());

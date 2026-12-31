@@ -11,11 +11,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Untracked News">
-  <link rel="manifest" href="manifest.webmanifest?v=5">
+  <link rel="manifest" href="manifest.webmanifest?v=6">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png">
   <title>Untracked News</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header class="topbar">
@@ -91,15 +91,28 @@
     <p id="installStatus" class="install-status"></p>
     <button id="installPrompt" class="primary install-primary" type="button" hidden>Install shortcut</button>
     <div id="installInstructions">
-      <h3>Android (Chrome)</h3><ol><li>Tap the <strong>⋮</strong> menu in Chrome.</li><li>Tap <strong>Add to Home screen</strong> (or Install app).</li><li>Choose <strong>Create shortcut</strong> or <strong>Install</strong>, if offered, and confirm.</li></ol>
-      <h3>iPhone (Safari)</h3><ol><li>Tap <strong>Share</strong> (or the menu, then Share).</li><li>Select <strong>Add to Home Screen</strong>.</li><li>Turn on <strong>Open as Web App</strong> if shown, then tap Add.</li></ol>
-      <p class="hint">If you're viewing this link inside another app, open it in Chrome or Safari first.</p>
+      <div id="installFirefox" hidden>
+        <h3>Firefox on Android</h3>
+        <ol><li>Tap Firefox's <strong>⋮</strong> menu.</li><li>Choose <strong>Install</strong> or <strong>Add to Home screen</strong>.</li><li>Tap <strong>Add</strong> or <strong>Add automatically</strong> to place the icon on your phone.</li></ol>
+      </div>
+      <div id="installAndroid" hidden>
+        <h3>Your Android browser</h3>
+        <ol><li>Open your browser's menu.</li><li>Tap <strong>Install</strong> or <strong>Add to Home screen</strong>.</li><li>Confirm the installation or shortcut.</li></ol>
+      </div>
+      <div id="installApple" hidden>
+        <h3>iPhone or iPad</h3>
+        <ol><li>Open the browser's <strong>Share</strong> menu.</li><li>Tap <strong>Add to Home Screen</strong>, if available.</li><li>Turn on <strong>Open as Web App</strong> if shown, then tap Add.</li></ol>
+      </div>
+      <div id="installGeneric" hidden>
+        <h3>Your browser</h3>
+        <ol><li>Open the browser menu (or Share menu on a phone).</li><li>Choose <strong>Install</strong> or <strong>Add to Home screen</strong>, if available.</li><li>Confirm. If your browser doesn't offer installation, you can still bookmark the site.</li></ol>
+      </div>
     </div>
   </div>
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=5"></script>
-<script src="install.js?v=5"></script>
+<script src="app.js?v=6"></script>
+<script src="install.js?v=6"></script>
 </body>
 </html>

@@ -43,14 +43,14 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=5","style.css?v=5","install.js?v=5"]){
+  for(const asset of ["app.js?v=6","style.css?v=6","install.js?v=6"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
-function installUI(search){
+function installUI(search,browser={}){
   const listeners={},nodes={};
   const element=()=>({hidden:false,open:false,textContent:"",handlers:{},addEventListener(event,fn){this.handlers[event]=fn;},showModal(){this.open=true;},close(){this.open=false;}});
-  const context={document:{getElementById:id=>nodes[id]??=element()},window:{matchMedia:()=>({matches:false}),navigator:{},addEventListener:(name,fn)=>listeners[name]=fn},navigator:{},location:{search},URLSearchParams};
+  const context={document:{getElementById:id=>nodes[id]??=element()},window:{matchMedia:()=>({matches:false}),navigator:browser,addEventListener:(name,fn)=>listeners[name]=fn},navigator:browser,location:{search},URLSearchParams};
   vm.runInNewContext(read("install.js"),context);
   return{listeners,nodes};
 }
@@ -81,4 +81,33 @@ test("Settings shortcut opens manual instructions when a native prompt is unavai
   await nodes.installApp.handlers.click();
   assert.equal(nodes.installDialog.open,true);
   assert.equal(nodes.installInstructions.hidden,false);
+});
+
+test("Firefox on Android displays Firefox instructions only, never a Chrome requirement",async()=>{
+  const {nodes}=installUI("",{userAgent:"Mozilla/5.0 (Android 16; Mobile; rv:150.0) Gecko/150.0 Firefox/150.0"});
+  await nodes.installApp.handlers.click();
+  assert.equal(nodes.installDialog.open,true);
+  assert.equal(nodes.installFirefox.hidden,false);
+  assert.equal(nodes.installAndroid.hidden,true);
+  assert.equal(nodes.installApple.hidden,true);
+  assert.equal(nodes.installGeneric.hidden,true);
+  assert.match(nodes.installStatus.textContent,/Firefox requires/);
+  assert.equal(nodes.installPrompt.hidden,true);
+});
+test("other Android browsers get generic menu instructions",async()=>{
+  const {nodes}=installUI("?install=1",{userAgent:"Mozilla/5.0 (Linux; Android 16) SamsungBrowser/30.0"});
+  assert.equal(nodes.installAndroid.hidden,false);
+  assert.equal(nodes.installFirefox.hidden,true);
+});
+test("iOS browsers get Share menu instructions",()=>{
+  const {nodes}=installUI("?install=1",{userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)"});
+  assert.equal(nodes.installApple.hidden,false);
+  assert.equal(nodes.installAndroid.hidden,true);
+});
+test("future browser install API is invoked directly when supported",async()=>{
+  let called=0;
+  const {nodes}=installUI("",{userAgent:"Example Mobile Browser",install:async()=>{called++;}});
+  await nodes.installApp.handlers.click();
+  assert.equal(called,1);
+  assert.match(nodes.installStatus.textContent,/Installation requested/);
 });

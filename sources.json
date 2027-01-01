@@ -1084,24 +1084,6 @@
     "excerptOnly": true
   },
   {
-    "id": "nasa-jpl",
-    "name": "NASA JPL",
-    "section": "Space science",
-    "feed": "https://www.jpl.nasa.gov/feeds/news/",
-    "hosts": [
-      "jpl.nasa.gov"
-    ],
-    "topics": [
-      "Science"
-    ],
-    "searchTags": [
-      "space",
-      "astronomy",
-      "spaceflight"
-    ],
-    "excerptOnly": true
-  },
-  {
     "id": "physorg",
     "name": "Phys.org",
     "section": "Science",
@@ -1389,35 +1371,6 @@
     "excerptOnly": true
   },
   {
-    "id": "boardgamegeek",
-    "name": "BoardGameGeek",
-    "section": "Board games",
-    "feed": "https://boardgamegeek.com/rss/news",
-    "hosts": [
-      "boardgamegeek.com"
-    ],
-    "topics": [],
-    "searchTags": [
-      "board games",
-      "tabletop gaming"
-    ],
-    "excerptOnly": true
-  },
-  {
-    "id": "chess",
-    "name": "Chess.com News",
-    "section": "Chess",
-    "feed": "https://www.chess.com/rss/news",
-    "hosts": [
-      "chess.com"
-    ],
-    "topics": [],
-    "searchTags": [
-      "chess"
-    ],
-    "excerptOnly": true
-  },
-  {
     "id": "guardian-artanddesign-photography",
     "name": "The Guardian",
     "section": "Photography",
@@ -1459,5 +1412,66 @@
       "dance",
       "ballet"
     ]
+  },
+  {
+    "id": "universe-today",
+    "name": "Universe Today",
+    "section": "Space and astronomy",
+    "feed": "https://www.universetoday.com/feed/",
+    "hosts": [
+      "universetoday.com"
+    ],
+    "topics": [
+      "Science"
+    ],
+    "searchTags": [
+      "space",
+      "astronomy",
+      "spaceflight"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "meeple-mountain",
+    "name": "Meeple Mountain",
+    "section": "Board games",
+    "feed": "https://www.meeplemountain.com/feed/",
+    "hosts": [
+      "meeplemountain.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "board games",
+      "tabletop gaming"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "lichess",
+    "name": "Lichess",
+    "section": "Chess",
+    "feed": "https://lichess.org/@/Lichess/blog.atom",
+    "hosts": [
+      "lichess.org"
+    ],
+    "topics": [],
+    "searchTags": [
+      "chess"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "chessbase",
+    "name": "ChessBase",
+    "section": "Chess",
+    "feed": "https://en.chessbase.com/feed",
+    "hosts": [
+      "chessbase.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "chess"
+    ],
+    "excerptOnly": true
   }
 ]

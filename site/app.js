@@ -231,19 +231,79 @@ function previewLink(a,label,cls){
 }
 let previewRequest=null;
 function stopPreview(){if(previewRequest){previewRequest.controller.abort();previewRequest=null;}}
+// A preview is a same-document history step, not a new page. No article URL,
+// title, or reading history is put into browser history or persistent storage.
+const PREVIEW_HISTORY_KEY="untrackedNewsTextReader";
+let previewHistoryOwned=false,previewHistoryLeaving=false,previewHistoryTimer=null,previewHistoryFallback=null,queuedPreview=null;
+function isPreviewHistory(){
+  try{return history.state?.[PREVIEW_HISTORY_KEY]===true;}catch{return false;}
+}
+function enterPreviewHistory(){
+  if(previewHistoryOwned)return;
+  try{
+    // Reuse an anonymous entry if a browser restored one via Forward/reload.
+    if(!isPreviewHistory())history.pushState({[PREVIEW_HISTORY_KEY]:true},"");
+    previewHistoryOwned=isPreviewHistory();
+  }catch{/* Native dialog close still works if History API is unavailable. */}
+}
+function finishPreviewTraversal(){
+  clearTimeout(previewHistoryTimer);clearTimeout(previewHistoryFallback);
+  previewHistoryTimer=null;previewHistoryFallback=null;previewHistoryLeaving=false;
+  const next=queuedPreview;queuedPreview=null;
+  if(next)openPreview(next);
+}
+function leavePreviewHistory(){
+  if(!previewHistoryOwned)return;
+  previewHistoryOwned=false;
+  if(!isPreviewHistory())return;
+  previewHistoryLeaving=true;
+  // If the platform already traversed history as part of Back, its popstate
+  // wins; do not go back a second time. UI dismissal otherwise consumes the
+  // temporary entry, keeping the normal page history clean.
+  previewHistoryTimer=setTimeout(()=>{
+    previewHistoryTimer=null;
+    if(!previewHistoryLeaving)return;
+    if(!isPreviewHistory()){finishPreviewTraversal();return;}
+    previewHistoryFallback=setTimeout(finishPreviewTraversal,1500);
+    try{history.back();}catch{finishPreviewTraversal();}
+  },0);
+}
+function finishPreviewClose(dialog){
+  if(dialog.open)return;
+  stopPreview();leavePreviewHistory();schedulePreviewPreload();
+}
+function dismissPreviewDialog(dialog){
+  if(dialog.open)dialog.close();
+  finishPreviewClose(dialog);
+}
+function wirePreviewHistory(dialog){
+  // Escape/native Android Back may arrive as a dialog cancel rather than a
+  // history traversal. Both paths converge on the same dismissal cleanup.
+  dialog.addEventListener("cancel",event=>{
+    if(event.cancelable)event.preventDefault();
+    dismissPreviewDialog(dialog);
+  });
+  dialog.addEventListener("close",()=>finishPreviewClose(dialog));
+  window.addEventListener("popstate",()=>{
+    // Reaching the feed entry has already consumed the modal history step.
+    previewHistoryOwned=false;
+    if(dialog.open)dismissPreviewDialog(dialog);
+    if(previewHistoryLeaving)finishPreviewTraversal();
+  });
+}
 function previewBackdropHit(dialog,event){
   if(event.target!==dialog)return false;
   const r=dialog.getBoundingClientRect();
   return event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom;
 }
-function wirePreviewDismiss(dialog){
+function wirePreviewDismiss(dialog,dismiss=()=>dialog.close()){
   // Native closedby="any" handles light-dismiss/platform back when supported.
   // This fallback also works when a browser implements dialog but not closedby.
   let beganOutside=false;
   dialog.addEventListener("pointerdown",e=>{beganOutside=previewBackdropHit(dialog,e);});
   dialog.addEventListener("pointercancel",()=>{beganOutside=false;});
   dialog.addEventListener("click",e=>{
-    if(dialog.open&&beganOutside&&previewBackdropHit(dialog,e))dialog.close();
+    if(dialog.open&&beganOutside&&previewBackdropHit(dialog,e))dismiss();
     beganOutside=false;
   });
 }
@@ -507,6 +567,9 @@ async function copyPreviewLink(){
   $("previewCopy").setAttribute("aria-label",copied?"Article link copied":"Copy article link");
 }
 async function openPreview(a){
+  // A fast tap on another headline waits for the previous modal history step
+  // to be consumed, avoiding a stale popstate closing the new preview.
+  if(previewHistoryLeaving){queuedPreview=a;return;}
   stopPreview();
   const key=previewKey(a.url);pausePreviewPreload(key);
   const dialog=$("previewDialog"),body=$("previewBody"),status=$("previewStatus");
@@ -520,7 +583,7 @@ async function openPreview(a){
   const useWorker=pref.previewEnabled&&pref.previewWorker;
   status.className="preview-status";
   status.textContent=useWorker?"Loading text preview…":summary?"Publisher-provided excerpt":"No text preview available";
-  if(!dialog.open)dialog.showModal();
+  if(!dialog.open){dialog.showModal();enterPreviewHistory();}
   // A closed dialog is not laid out, so reset scroll after opening it.
   $("previewScroll").scrollTop=0;
   if(!useWorker)return;
@@ -1310,10 +1373,10 @@ $("about").addEventListener("click",openPrivacy);
 $("closeSettings").addEventListener("click",()=>$("settingsDialog").close());
 $("previewEnabled").addEventListener("change",()=>{$("previewPreload").disabled=!$("previewEnabled").checked;});
 $("previewWorker").addEventListener("input",()=>$("previewWorker").setCustomValidity(""));
-$("closePreview").addEventListener("click",()=>$("previewDialog").close());
+$("closePreview").addEventListener("click",()=>dismissPreviewDialog($("previewDialog")));
 $("previewCopy").addEventListener("click",copyPreviewLink);
-wirePreviewDismiss($("previewDialog"));
-$("previewDialog").addEventListener("close",()=>{if(!$("previewDialog").open){stopPreview();schedulePreviewPreload();}});
+wirePreviewDismiss($("previewDialog"),()=>dismissPreviewDialog($("previewDialog")));
+wirePreviewHistory($("previewDialog"));
 $("settingsDialog").addEventListener("close",schedulePreviewPreload);
 $("privacyDialog").addEventListener("close",schedulePreviewPreload);
 window.addEventListener("scroll",schedulePreviewPreload,{passive:true});

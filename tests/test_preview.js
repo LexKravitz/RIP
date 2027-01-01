@@ -448,3 +448,93 @@ test("inline related-story labels never discard subsequent article prose",()=>{
   assert.ok(result.paragraphs.includes("That's all."));
 });
 
+
+function historyContext(fetchImpl=()=>{throw Error("unexpected fetch");},saved={previewEnabled:false}){
+  const c=appContext(fetchImpl,saved);
+  c.run(`var historyEntries=[{base:true}],position=0,pushCalls=0,backCalls=0,windowEvents={},dialogEvents={};
+    globalThis.history={get state(){return historyEntries[position];},pushState(state){historyEntries.splice(position+1);historyEntries.push(state);position++;pushCalls++;},back(){backCalls++;}};
+    window.addEventListener=(name,fn)=>windowEvents[name]=fn;
+    const reader=$("previewDialog");
+    reader.addEventListener=(name,fn)=>dialogEvents[name]=fn;
+    reader.close=function(){if(!this.open)return;this.open=false;dialogEvents.close?.();};
+    function simulateBack(){if(position>0){position--;windowEvents.popstate?.({state:history.state});}}
+    wirePreviewHistory(reader);`);
+  return c;
+}
+const nextTick=()=>new Promise(resolve=>setTimeout(resolve,10));
+const openArticle=(c,a=article)=>c.run("openPreview("+JSON.stringify(a)+")");
+
+test("browser Back consumes the anonymous preview entry and never navigates back again",async()=>{
+  const c=historyContext();
+  await openArticle(c);
+  assert.equal(c.run("reader.open"),true);
+  assert.equal(c.run("JSON.stringify(history.state)"),'{"untrackedNewsTextReader":true}');
+  assert.equal(c.run("pushCalls"),1);
+  c.run("simulateBack()");
+  assert.equal(c.run("reader.open"),false);
+  assert.equal(c.run("history.state.base"),true);
+  await nextTick();
+  assert.equal(c.run("backCalls"),0);
+  await openArticle(c,{...article,title:"Another headline"});
+  assert.equal(c.run("position"),1);
+  c.run("simulateBack()");
+  assert.equal(c.run("reader.open"),false);
+  assert.equal(c.run("backCalls"),0);
+});
+test("explicit dismissal cleans up one history entry; a late close event is harmless",async()=>{
+  const c=historyContext();
+  await openArticle(c);
+  c.run("dismissPreviewDialog(reader);dialogEvents.close()");
+  assert.equal(c.run("reader.open"),false);
+  await nextTick();
+  assert.equal(c.run("backCalls"),1);
+  c.run("simulateBack()");
+  assert.equal(c.run("history.state.base"),true);
+  assert.equal(c.run("previewHistoryLeaving"),false);
+});
+test("platform dialog cancel dismisses the reader and consumes one history entry",async()=>{
+  const c=historyContext();
+  await openArticle(c);
+  assert.equal(c.run("var prevented=false;dialogEvents.cancel({cancelable:true,preventDefault(){prevented=true;}});prevented"),true);
+  assert.equal(c.run("reader.open"),false);
+  await nextTick();
+  assert.equal(c.run("backCalls"),1);
+  c.run("simulateBack()");
+  assert.equal(c.run("previewHistoryLeaving"),false);
+});
+test("native cancel followed by popstate does not navigate back twice",async()=>{
+  const c=historyContext();
+  await openArticle(c);
+  c.run("dialogEvents.cancel({cancelable:true,preventDefault(){}});simulateBack()");
+  await nextTick();
+  assert.equal(c.run("backCalls"),0);
+  assert.equal(c.run("reader.open"),false);
+});
+test("opening a new preview during history cleanup keeps the new preview open",async()=>{
+  const c=historyContext();
+  await openArticle(c);
+  c.run("dismissPreviewDialog(reader)");
+  await openArticle(c,{...article,title:"Next headline"});
+  await nextTick();
+  assert.equal(c.run("backCalls"),1);
+  c.run("simulateBack()");
+  assert.equal(c.run("reader.open"),true);
+  assert.equal(c.nodes.get("previewTitle").textContent,"Next headline");
+  assert.equal(c.run("position"),1);
+  c.run("simulateBack()");
+  assert.equal(c.run("reader.open"),false);
+});
+test("browser Back aborts an in-flight preview and prevents stale rendering",async()=>{
+  let signal;
+  const c=historyContext(async(url,options)=>{
+    signal=options.signal;
+    return new Promise((resolve,reject)=>signal.addEventListener("abort",()=>reject(new Error("aborted")),{once:true}));
+  },{previewEnabled:true});
+  const opening=openArticle(c);
+  assert.equal(c.run("reader.open"),true);
+  c.run("simulateBack()");
+  await opening;
+  assert.equal(signal.aborted,true);
+  assert.equal(c.run("reader.open"),false);
+  assert.equal(c.run("previewRequest"),null);
+});

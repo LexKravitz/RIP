@@ -56,7 +56,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=33","style.css?v=33","install.js?v=33"]){
+  for(const asset of ["app.js?v=34","style.css?v=34","install.js?v=34"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -128,16 +128,16 @@ test("future browser install API is invoked directly when supported",async()=>{
 
 
 
-test("philosophy is a separate locally hosted page linked from Settings and privacy help",()=>{
+test("About is a separate locally hosted page linked from Settings and privacy help",()=>{
   const html=read("index.html"),about=read("about.html"),sw=read("sw.js");
   assert.equal((html.match(/href="about.html"/g)||[]).length,2);
-  assert.match(about,/News should be for people/);
-  assert.match(about,/Support the people who make the news/);
+  assert.match(about,/Read in Peace\./);
+  assert.match(about,/consider supporting it directly/);
   assert.match(about,/Every story links back to its original publisher/);
   assert.match(about,/It does not bypass paywalls/);
   assert.match(about,/href="\.\/"/);
   assert.match(sw,/about\.html/);
-  assert.match(sw,/about\.js\?v=33/);
+  assert.match(sw,/about\.js\?v=34/);
   assert.ok(!about.includes('src="https://'));
 });
 test("offline philosophy navigation returns the philosophy page, not the news shell",async()=>{

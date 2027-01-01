@@ -8,7 +8,7 @@ A free, simple news reader for people who want to read the news without being tr
 
 No account. No ads. No personalized news ranking.
 
-[Why RIP exists: our philosophy](https://lexkravitz.github.io/RIP/about.html).
+[About RIP](https://lexkravitz.github.io/RIP/about.html).
 
 ## How to use it
 

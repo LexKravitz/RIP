@@ -56,7 +56,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=37","style.css?v=37","install.js?v=37"]){
+  for(const asset of ["app.js?v=38","style.css?v=38","install.js?v=38"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -131,7 +131,7 @@ test("future browser install API is invoked directly when supported",async()=>{
 test("About and privacy share a single popup, with the old About URL forwarding to it",()=>{
   const html=read("index.html"),about=read("about.html"),app=read("app.js"),sw=read("sw.js");
   const modal=html.slice(html.indexOf('<dialog id="privacyDialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="privacyDialog"')));
-  assert.ok(modal.includes('<p><em>Why does RIP exist?</em> Wanting to stay informed'));
+  assert.match(modal,/<h3>Why does RIP exist\?<\/h3>\s*<p>Wanting to stay informed/);
   assert.match(modal,/consider supporting it directly/);
   assert.match(modal,/Every story links back to its original publisher/);
   assert.match(modal,/RIP does not bypass paywalls/);

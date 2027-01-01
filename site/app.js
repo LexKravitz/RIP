@@ -1657,6 +1657,16 @@ function addWelcomeTags(){
   status.textContent=result.limited?"You can have up to 12 custom news tabs.":"";
   return !result.limited;
 }
+function parseWelcomeResearchTopics(raw,existing=[]){
+  const known=new Map(existing.map(t=>[t.name.toLowerCase(),t]));
+  return normalizeInterests(String(raw||"").split(",").map(value=>{
+    const name=value.trim().slice(0,50);
+    return known.get(name.toLowerCase())||{name,keywords:name};
+  }));
+}
+function syncWelcomeResearch(){
+  $("welcomeResearchTopics").hidden=!$("welcomeResearch").checked;
+}
 function initializeWelcome(){
   const panel=$("welcome");
   panel.hidden=pref.onboarded;
@@ -1667,6 +1677,8 @@ function initializeWelcome(){
     check.type="checkbox";check.checked=pref.weights[name]>0;check.dataset.topic=name;label.append(check,el("span","",DISPLAY[name]||name));controls.append(label);
   }
   $("welcomeResearch").checked=!pref.hiddenTabs.includes("Research");
+  $("welcomeResearchInput").value=pref.researchInterests.map(t=>t.name).join(", ");
+  syncWelcomeResearch();
   welcomeTags=normalizeCustomTopics(pref.customTopics);
   $("welcomeTagInput").value="";$("welcomeTagStatus").hidden=true;renderWelcomeTags();
 }
@@ -1676,7 +1688,12 @@ function completeWelcome(useChoices){
     pref.customTopics=normalizeCustomTopics(welcomeTags);
     pref.tabOrder=normalizeTabOrder(pref.tabOrder,pref.topicOrder,pref);
     for(const n of $("welcomeTopics").querySelectorAll("input"))pref.weights[n.dataset.topic]=n.checked?4:0;
-    pref.hiddenTabs=$("welcomeResearch").checked?pref.hiddenTabs.filter(t=>t!=="Research"):[...new Set([...pref.hiddenTabs,"Research"])];
+    const researchEnabled=$("welcomeResearch").checked;
+    pref.hiddenTabs=researchEnabled?pref.hiddenTabs.filter(t=>t!=="Research"):[...new Set([...pref.hiddenTabs,"Research"])];
+    if(researchEnabled){
+      pref.researchInterests=parseWelcomeResearchTopics($("welcomeResearchInput").value,pref.researchInterests);
+      researchTheme=pref.researchInterests.length?"My interests":"All papers";
+    }
   }
   pref.onboarded=true;writePrefs();$("welcome").hidden=true;
   render();ensurePageResearch();
@@ -1772,6 +1789,7 @@ function openPrivacy(){
 }
 $("refresh").addEventListener("click",refreshCurrentPage);
 $("welcomeStart").addEventListener("click",()=>completeWelcome(true));
+$("welcomeResearch").addEventListener("change",syncWelcomeResearch);
 $("welcomeTagAdd").addEventListener("click",()=>{addWelcomeTags();$("welcomeTagInput").focus();});
 $("welcomeTagInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addWelcomeTags();}});
 $("welcomeSkip").addEventListener("click",()=>completeWelcome(false));

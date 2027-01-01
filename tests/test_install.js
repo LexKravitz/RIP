@@ -56,7 +56,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=40","style.css?v=40","install.js?v=40"]){
+  for(const asset of ["app.js?v=41","style.css?v=41","install.js?v=41"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -178,4 +178,10 @@ test("the welcome screen presents custom tags and a precise local-only privacy p
   assert.match(welcome,/id="welcomeTags"/);
   assert.match(welcome,/saved only in your browser, never in the cloud/);
   assert.match(welcome,/No account\. No tracking\. No ghosts\./);
+});
+
+test("research topic question starts hidden and is linked to the research checkbox",()=>{
+  const html=read("index.html");assert.match(html,/id="welcomeResearch" aria-controls="welcomeResearchTopics"/);
+  assert.match(html,/id="welcomeResearchTopics"[^>]*hidden/);assert.match(html,/What research topics are you interested in\?/);
+  assert.match(html,/id="welcomeResearchInput"/);
 });

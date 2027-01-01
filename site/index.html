@@ -11,16 +11,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="RIP">
-  <link rel="manifest" href="manifest.webmanifest?v=40">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=40">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=40">
+  <link rel="manifest" href="manifest.webmanifest?v=41">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=41">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=41">
   <title>RIP — Read in Peace</title>
-  <link rel="stylesheet" href="style.css?v=40">
+  <link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 <header class="topbar">
   <div class="top-inner">
-    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=40" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/RIP" aria-label="RIP version 40 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v40 · GitHub ↗</a></div>
+    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=41" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/RIP" aria-label="RIP version 41 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v41 · GitHub ↗</a></div>
     <div class="top-actions">
       <button class="privacy" id="about" aria-label="About RIP, privacy and sources"><span class="green-dot"></span><span>No tracking</span></button>
       <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
@@ -43,7 +43,12 @@
       <div id="welcomeTags" class="welcome-tags" aria-label="Custom tags"></div>
       <p id="welcomeTagStatus" class="welcome-tag-status" role="status" hidden></p>
     </div>
-    <label class="utility-tab welcome-research"><input type="checkbox" id="welcomeResearch"><span>Include open-access research papers</span></label>
+    <label class="utility-tab welcome-research"><input type="checkbox" id="welcomeResearch" aria-controls="welcomeResearchTopics"><span>Include open-access research papers</span></label>
+    <div id="welcomeResearchTopics" class="welcome-research-topics" hidden>
+      <label for="welcomeResearchInput">What research topics are you interested in?</label>
+      <input id="welcomeResearchInput" class="field" type="text" autocomplete="off" maxlength="500" placeholder="e.g. climate change, dopamine, robotics">
+      <p class="hint">Tell RIP what you're interested in, separated by commas. Or leave this blank to browse all the papers in our index.</p>
+    </div>
     <div class="welcome-actions"><button id="welcomeStart" class="primary" type="button">Start reading</button><button id="welcomeSkip" class="text-btn" type="button">Skip for now</button></div>
   </section>
   <div class="heading" id="heading">
@@ -134,7 +139,7 @@
 </dialog>
 <dialog id="installDialog" class="dialog" aria-labelledby="installTitle">
   <div class="dialog-head">
-    <div class="install-brand"><img src="icons/untracked-192.png?v=40" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
+    <div class="install-brand"><img src="icons/untracked-192.png?v=41" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
     <button id="closeInstall" class="icon-btn" aria-label="Close installation instructions">×</button>
   </div>
   <div class="dialog-scroll">
@@ -162,8 +167,8 @@
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=40"></script>
-<script src="install.js?v=40"></script>
+<script src="app.js?v=41"></script>
+<script src="install.js?v=41"></script>
 </body>
 </html>
 

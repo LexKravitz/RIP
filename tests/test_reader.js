@@ -708,3 +708,19 @@ test("skipping welcome does not save unsaved custom tag choices",()=>{
     const stored=JSON.parse(localStorage.getItem(KEY));stored.onboarded&&stored.customTopics.length===0
   `,true),true);
 });
+
+test("research onboarding reveals the topic input only when research is enabled and saves topics locally",()=>{
+  assert.equal(run(`const nodes={welcomeResearch:{checked:false},welcomeResearchTopics:{hidden:true},welcomeResearchInput:{value:"dopamine, climate change, DOPAMINE"},welcomeTagInput:{value:""},welcomeTopics:{querySelectorAll:()=>[]},welcome:{hidden:false}};
+    globalThis.document={getElementById:id=>nodes[id]};render=()=>{};ensurePageResearch=()=>{};
+    syncWelcomeResearch();const initiallyHidden=nodes.welcomeResearchTopics.hidden;
+    nodes.welcomeResearch.checked=true;syncWelcomeResearch();const shown=!nodes.welcomeResearchTopics.hidden;
+    completeWelcome(true);const stored=JSON.parse(localStorage.getItem(KEY));
+    initiallyHidden&&shown&&stored.researchInterests.length===2&&stored.researchInterests[0].keywords==="dopamine"&&
+      stored.researchInterests[1].keywords==="climate change"&&navigationPages().includes("Research")&&researchTheme==="My interests"
+  `,true),true);
+});
+test("research selection with no interests browses all papers and existing advanced keywords are preserved",()=>{
+  assert.equal(run(`const existing=[{name:"Dopamine",keywords:"dopamine, D1R, D2R"}];
+    parseWelcomeResearchTopics("",existing).length===0&&parseWelcomeResearchTopics("Dopamine, feeding",existing)[0].keywords==="dopamine, D1R, D2R"
+  `,true),true);
+});

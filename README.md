@@ -17,7 +17,7 @@ No account. No ads. No personalized news ranking.
 - Use **Research** to discover and search open-access scientific papers. The shared research index is cached on your device; use its refresh arrow (or the Latest refresh arrow) to download the latest snapshot.
 - Save interesting stories for later. Swipe left or tap × to permanently dismiss a story or paper on this device; Undo reverses an accidental dismissal.
 - Drag tabs to rearrange them, or tap × to hide them.
-- Open **Settings** to choose topics, create named keyword tabs, customize research interests, and switch publishers on or off. New readers get a short, skippable setup with general news categories and custom keyword tags. All preferences are stored locally in the browser, without an account or cloud sync.
+- Open **Settings** to choose topics, create named keyword tabs, customize research interests, and switch publishers on or off. New readers get a short, skippable setup with general news categories and unlimited custom news and research tags. All preferences are stored locally in the browser, without an account or cloud sync.
 - Add public HTTPS RSS or Atom feeds you know are free to read. Your browser fetches them directly (no cookies/referrer), so publishers must allow browser access. Personal feeds are cached locally and use RSS excerpts, not the preview Worker.
 - Export or import a local JSON settings file to move preferences, custom feeds, bookmarks and dismissals between devices.
 
@@ -31,11 +31,11 @@ Your settings, keyword searches, custom feeds, saved stories, dismissals, and la
 
 By default, the text-preview service sends the selected article URL to a Cloudflare Worker only when you open a preview. Optionally enable **Preload visible headlines** in Settings to fetch up to 30 visible headlines per day on this browser ahead of time and keep the results briefly in browser memory. A count and UTC date are stored on this browser to limit speculative requests, without storing any article URLs in that count. This sends those article URLs before you tap; disable preloading to return to click-only requests. Text previews are enabled by default, but preloading is off by default. Disable text previews in Settings to use only local RSS excerpts. It does not keep a chronological reading history or send your browser cookies to the publisher. Cloudflare and other hosting infrastructure may still process network metadata. The original publisher's privacy policies apply when you visit its page.
 
-The app collects headlines from a curated list of generally free-to-read publishers. It does not bypass paywalls. If a preview isn't available, you'll see the publisher-provided excerpt and can decide whether to open the original. Research uses a limited, regularly refreshed open-access index, not the entire scholarly literature.
+The app collects up to 1,800 recent headlines from a curated list of generally free-to-read publishers, with coverage reserved for smaller specialty feeds. An obscure custom tag may still have no matches. It does not bypass paywalls. If a preview isn't available, you'll see the publisher-provided excerpt and can decide whether to open the original. Research uses a limited, regularly refreshed open-access index, not the entire scholarly literature.
 
 ## For developers
 
-The app runs on GitHub Pages. Scheduled GitHub Actions collect public RSS/Atom feeds and open-access research metadata. Search and filtering run in the browser.
+The app runs on GitHub Pages. Scheduled GitHub Actions collect public RSS/Atom feeds and open-access research metadata. Search and filtering run in the browser. Custom news tabs match the curated headline index (including publisher categories and specialist feeds), not the entire web. Specialist motorcycle feeds are headline/excerpt-only until the optional preview Worker supports those publishers.
 
 - [Source list](sources.json)
 - [Optional text-preview Worker: setup instructions](worker/README.md)

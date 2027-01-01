@@ -329,5 +329,5 @@ button:disabled{cursor:wait;opacity:.6}
 
 .welcome-research-topics{padding:10px 0 4px}
 .welcome-research-topics label{display:block;font-size:14px;font-weight:650;margin-bottom:8px}
-.welcome-research-topics .field{width:100%;margin:0}
+.welcome-research-topics .field{margin:0}
 .welcome-panel .welcome-research-topics .hint{font-size:12px;line-height:1.45;margin:8px 0 0}

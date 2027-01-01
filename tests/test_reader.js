@@ -683,19 +683,19 @@ test("personal RSS refresh fetches the exact feed directly without cookies, refe
 test("welcome tags create ordinary local named topics, deduplicate comma-separated phrases and retain existing topics",()=>{
   assert.equal(run(`const original=[{id:"localtopic-existing",name:"Existing",keywords:"existing",enabled:true}];
     const result=mergeWelcomeTags(original,"Gardening, cycling, local politics, gardening, , CYCLING");
-    result.added===3&&!result.limited&&original.length===1&&result.topics.length===4&&
+    result.added===3&&original.length===1&&result.topics.length===4&&
       result.topics.slice(1).every(t=>t.enabled&&t.name===t.keywords&&t.id.startsWith("localtopic-"))&&
       result.topics.map(t=>t.name).join("|")==="Existing|Gardening|cycling|local politics"
   `,true),true);
 });
-test("welcome tags respect 12-tab limit and can save pending typed tags directly on Start reading",()=>{
-  assert.equal(run(`const bounded=mergeWelcomeTags([],Array.from({length:13},(_,i)=>"Topic "+i).join(","));
+test("welcome tags accept more than 12 topics and can save pending typed tags directly on Start reading",()=>{
+  assert.equal(run(`const many=mergeWelcomeTags([],Array.from({length:40},(_,i)=>"Topic "+i).join(","));
     const nodes={welcomeTagInput:{value:"Robotics, conservation"},welcomeTagStatus:{hidden:true},welcomeTopics:{querySelectorAll:()=>[]},welcomeResearch:{checked:false},welcome:{hidden:false}};
     globalThis.document={getElementById:id=>nodes[id]};
     renderWelcomeTags=()=>{};render=()=>{};ensurePageResearch=()=>{};
     welcomeTags=[];completeWelcome(true);
     const stored=JSON.parse(localStorage.getItem(KEY));
-    bounded.topics.length===12&&bounded.limited&&stored.onboarded&&nodes.welcome.hidden&&
+    many.topics.length===40&&normalizeCustomTopics(many.topics).length===40&&stored.onboarded&&nodes.welcome.hidden&&
       stored.customTopics.map(t=>t.name).join("|")==="Robotics|conservation"&&
       stored.customTopics.every(t=>navigationPages().includes(t.id))&&
       stored.customTopics.every(t=>stored.tabOrder.includes(t.id))
@@ -711,7 +711,7 @@ test("skipping welcome does not save unsaved custom tag choices",()=>{
 
 test("research onboarding reveals the topic input only when research is enabled and saves topics locally",()=>{
   assert.equal(run(`const nodes={welcomeResearch:{checked:false},welcomeResearchTopics:{hidden:true},welcomeResearchInput:{value:"dopamine, climate change, DOPAMINE"},welcomeTagInput:{value:""},welcomeTopics:{querySelectorAll:()=>[]},welcome:{hidden:false}};
-    globalThis.document={getElementById:id=>nodes[id]};render=()=>{};ensurePageResearch=()=>{};
+    globalThis.document={getElementById:id=>nodes[id]};render=()=>{};ensurePageResearch=()=>{};renderWelcomeResearchTags=()=>{};
     syncWelcomeResearch();const initiallyHidden=nodes.welcomeResearchTopics.hidden;
     nodes.welcomeResearch.checked=true;syncWelcomeResearch();const shown=!nodes.welcomeResearchTopics.hidden;
     completeWelcome(true);const stored=JSON.parse(localStorage.getItem(KEY));
@@ -721,6 +721,27 @@ test("research onboarding reveals the topic input only when research is enabled 
 });
 test("research selection with no interests browses all papers and existing advanced keywords are preserved",()=>{
   assert.equal(run(`const existing=[{name:"Dopamine",keywords:"dopamine, D1R, D2R"}];
-    parseWelcomeResearchTopics("",existing).length===0&&parseWelcomeResearchTopics("Dopamine, feeding",existing)[0].keywords==="dopamine, D1R, D2R"
+    mergeResearchTags([],"").length===0&&mergeResearchTags(existing,"Dopamine, feeding")[0].keywords==="dopamine, D1R, D2R"
   `,true),true);
+});
+
+
+test("research topics are unlimited, deduplicated and retained after reopening",()=>{
+  assert.equal(run(`const tags=mergeResearchTags([{name:"Dopamine",keywords:"dopamine, D1R"}],Array.from({length:75},(_,i)=>"Research "+i).join(",")+",dopamine");
+    pref.researchInterests=tags;localStorage.setItem(KEY,JSON.stringify(pref));pref=readPrefs();
+    tags.length===76&&pref.researchInterests.length===76&&pref.researchInterests[0].keywords==="dopamine, D1R"&&researchTabs().some(t=>t[1]==="Research 74")`,true),true);
+});
+test("research chip Add clears input; adding a pending topic does not replace the previous tags",()=>{
+  assert.equal(run(`const input={value:"Dopamine, Robotics"};
+    globalThis.document={getElementById:()=>input};renderWelcomeResearchTags=()=>{};
+    addWelcomeResearchTags();const cleared=input.value==="";
+    input.value="robotics, Gardening";addWelcomeResearchTags();
+    cleared&&welcomeResearchTags.map(t=>t.name).join("|")==="Dopamine|Robotics|Gardening"`,true),true);
+});
+test("motorcycles matches singular headline words and specialist publisher metadata",()=>{
+  assert.equal(run(`pref.customTopics=mergeWelcomeTags([],"motorcycles").topics;const topic=pref.customTopics[0];
+    const base={source:"Publisher",summary:"",topics:[],publishedAt:"2026-12-30",url:"https://example.org/story"};
+    data.articles=[normalizeArticle({...base,id:"singular",title:"A new motorcycle"}),normalizeArticle({...base,id:"tagged",title:"Honda unveils its latest model",searchTags:["Motorcycling","motorcycles"],excerptOnly:true}),normalizeArticle({...base,id:"other",title:"Climate news"})];
+    page=topic.id;const matches=filtered();page="Latest";const latest=filtered();
+    matches.length===2&&latest.length===2&&matches.some(a=>a.excerptOnly)&&matches.every(a=>a.id!=="other")`,true),true);
 });

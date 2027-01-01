@@ -14,7 +14,8 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 4 * 1024 * 1024
 MAX_AGE_DAYS = 30
-MAX_ITEMS = 600
+MAX_ITEMS = 1800
+MIN_ITEMS_PER_FEED = 40
 TRACKERS = {"fbclid", "gclid", "dclid", "mc_cid", "mc_eid", "cmp", "cmpid", "ref", "referrer", "source", "ocid", "igshid", "mkt_tok", "npr_creators", "npr_creatorsid", "npr_story", "sc", "sfmc_id"}
 PAID = re.compile(r"\b(subscribers?[- ]only|members[- ]only|premium content|paywalled|subscription required|paid subscribers|exclusive to subscribers)\b", re.I)
 PAID_PATH = re.compile(r"/(?:subscribe|membership|premium|members-only|subscriber-only)(?:/|$)", re.I)
@@ -116,9 +117,13 @@ def parse_feed(data, source, now):
         topics = set(source["topics"])
         for topic, pattern in TOPIC_TERMS.items():
             if re.search(pattern, title + " " + summary, re.I): topics.add(topic)
+        # Match public feed categories and the curated source's subject labels
+        # on-device, without sending personal keywords or storing full text.
+        tags = [*source.get("searchTags", []), *[plain(n.attrib.get("term") or n.text or "") for n in nodes(item,"category")]]
+        tags = list(dict.fromkeys(t.strip()[:120] for t in tags if t.strip()))[:40]
         # IDs collapse duplicate URLs across sections. URL-based bookmarks stay stable.
         output.append({"id":hashlib.sha256(url.encode()).hexdigest()[:24],"title":title[:240],"url":url,"summary":summary,
-            "source":source["name"],"feedId":source["id"],"publishedAt":iso(date),"topics":sorted(topics)})
+            "source":source["name"],"feedId":source["id"],"publishedAt":iso(date),"topics":sorted(topics),"searchTags":tags,"excerptOnly":source.get("excerptOnly",False)})
     return output
 
 def fetch(source, now):
@@ -135,9 +140,22 @@ def merge_articles(prior, current, valid_sources, now):
         if not date or date < now-timedelta(days=MAX_AGE_DAYS) or date > now+timedelta(days=1): continue
         if not clean_url(item.get("url"),valid_sources[item["feedId"]]["hosts"],valid_sources[item["feedId"]]["feed"]): continue
         if item["id"] in merged:
-            item = {**item,"topics":sorted(set(item["topics"]) | set(merged[item["id"]]["topics"]))}
+            item = {**item,"topics":sorted(set(item["topics"]) | set(merged[item["id"]]["topics"])),"searchTags":list(dict.fromkeys([*item.get("searchTags",[]),*merged[item["id"]].get("searchTags",[])]))[:40]}
         merged[item["id"]] = item
-    return sorted(merged.values(), key=lambda a:a["publishedAt"], reverse=True)[:MAX_ITEMS]
+    ordered = sorted(merged.values(), key=lambda a:a["publishedAt"], reverse=True)
+    # Preserve coverage from quieter specialist feeds rather than letting
+    # high-volume general publishers crowd them out of the shared index.
+    reserved = {}
+    counts = {}
+    for item in ordered:
+        feed = item["feedId"]
+        if counts.get(feed,0) < MIN_ITEMS_PER_FEED and len(reserved)<MAX_ITEMS:
+            reserved[item["id"]] = item
+            counts[feed] = counts.get(feed,0)+1
+    for item in ordered:
+        if len(reserved)>=MAX_ITEMS: break
+        reserved[item["id"]] = item
+    return sorted(reserved.values(), key=lambda a:a["publishedAt"], reverse=True)
 
 def main():
     ap=argparse.ArgumentParser()

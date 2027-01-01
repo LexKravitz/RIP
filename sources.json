@@ -195,5 +195,144 @@
     "topics": [
       "St. Louis"
     ]
+  },
+  {
+    "id": "guardian-gardens",
+    "name": "The Guardian",
+    "section": "Gardening",
+    "feed": "https://www.theguardian.com/lifeandstyle/gardens/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "gardening",
+      "garden",
+      "plants",
+      "horticulture"
+    ]
+  },
+  {
+    "id": "guardian-environment",
+    "name": "The Guardian",
+    "section": "Environment",
+    "feed": "https://www.theguardian.com/environment/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "environment",
+      "climate",
+      "conservation"
+    ]
+  },
+  {
+    "id": "guardian-business",
+    "name": "The Guardian",
+    "section": "Business",
+    "feed": "https://www.theguardian.com/business/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "business",
+      "economy",
+      "finance"
+    ]
+  },
+  {
+    "id": "guardian-culture",
+    "name": "The Guardian",
+    "section": "Culture",
+    "feed": "https://www.theguardian.com/culture/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "culture",
+      "arts"
+    ]
+  },
+  {
+    "id": "guardian-sport",
+    "name": "The Guardian",
+    "section": "Sport",
+    "feed": "https://www.theguardian.com/sport/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "sport",
+      "sports"
+    ]
+  },
+  {
+    "id": "guardian-food",
+    "name": "The Guardian",
+    "section": "Food",
+    "feed": "https://www.theguardian.com/food/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "food",
+      "cooking",
+      "recipes"
+    ]
+  },
+  {
+    "id": "guardian-travel",
+    "name": "The Guardian",
+    "section": "Travel",
+    "feed": "https://www.theguardian.com/travel/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "travel",
+      "tourism"
+    ]
+  },
+  {
+    "id": "rider-magazine",
+    "name": "Rider Magazine",
+    "section": "Motorcycles",
+    "feed": "https://ridermagazine.com/feed/",
+    "hosts": [
+      "ridermagazine.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "motorcycle",
+      "motorcycles",
+      "motorbike",
+      "motorbikes",
+      "motorcycling"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "bike-exif",
+    "name": "Bike EXIF",
+    "section": "Motorcycles",
+    "feed": "https://www.bikeexif.com/feed/",
+    "hosts": [
+      "bikeexif.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "motorcycle",
+      "motorcycles",
+      "motorbike",
+      "motorbikes",
+      "motorcycling"
+    ],
+    "excerptOnly": true
   }
 ]

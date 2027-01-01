@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from update_feed import parse_feed, clean_url, merge_articles, excerpt
+from unittest.mock import patch
 
 NOW=datetime(2026,12,31,tzinfo=timezone.utc)
 SOURCE={"id":"test","name":"Test News","feed":"https://example.org/feed","hosts":["example.org"],"topics":["Science"]}
@@ -36,6 +37,19 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(len(result),1)
         self.assertIn("Science",result[0]["topics"])
         self.assertIn("Technology",result[0]["topics"])
+    def test_source_and_item_tags_are_retained(self):
+        source={**SOURCE,"searchTags":["motorcycles"],"excerptOnly":True}
+        a=parse_feed(rss(item("New Honda model","https://example.org/story",extra="<category>Adventure riding</category>")),source,NOW)[0]
+        self.assertEqual(a["searchTags"],["motorcycles","Adventure riding"])
+        self.assertTrue(a["excerptOnly"])
+    def test_low_volume_specialist_feed_survives_index_cap(self):
+        big=[{**parse_feed(rss(item("News headline",f"https://example.org/story{i}")),SOURCE,NOW)[0],"publishedAt":"2026-12-30T12:00:00Z"} for i in range(20)]
+        small_source={**SOURCE,"id":"small"}
+        small=parse_feed(rss(item("Special interest","https://example.org/special",date="Mon, 28 Dec 2026 12:00:00 GMT")),small_source,NOW)[0]
+        with patch("update_feed.MAX_ITEMS", 6),patch("update_feed.MIN_ITEMS_PER_FEED",2):
+            result=merge_articles([],big+[small],{"test":SOURCE,"small":small_source},NOW)
+        self.assertEqual(len(result),6)
+        self.assertIn(small["id"],[a["id"] for a in result])
     def test_short_excerpt(self):
         result=excerpt("<p>Hi</p><script>hidden()</script><p>"+"word "*100+"</p>")
         self.assertLessEqual(len(result),181)

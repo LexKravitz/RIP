@@ -101,7 +101,7 @@ function moveTopic(order,topic,index){
 }
 function normalizeInterests(items){
   const seen=new Set(),out=[];
-  for(const item of items.slice(0,10)){
+  for(const item of (Array.isArray(items)?items:[])){
     if(!item||typeof item.name!=="string"||typeof item.keywords!=="string")continue;
     const name=item.name.trim().slice(0,50),keywords=item.keywords.trim().slice(0,400);
     if(!name||!terms(keywords).length||seen.has(name.toLowerCase()))continue;
@@ -113,7 +113,7 @@ function newLocalID(prefix){return prefix+Date.now().toString(36)+Math.random().
 function normalizeCustomTopics(items){
   if(!Array.isArray(items))return [];
   const out=[],seen=new Set();
-  for(const t of items.slice(0,12)){
+  for(const t of items){
     if(!t||typeof t.id!=="string"||!/^localtopic-[a-z0-9]{1,36}$/.test(t.id)||seen.has(t.id)||typeof t.name!=="string"||typeof t.keywords!=="string")continue;
     const name=t.name.trim().slice(0,50),keywords=t.keywords.trim().slice(0,400);
     if(!name||!terms(keywords).length)continue;
@@ -152,7 +152,7 @@ function cleanLink(raw){
 function normalizeArticle(a){
   if(!a || typeof a.id!=="string" || !/^[A-Za-z0-9_-]{1,80}$/.test(a.id) || typeof a.title!=="string" || typeof a.source!=="string") return null;
   const url=cleanLink(a.url); if(!url || !Number.isFinite(Date.parse(a.publishedAt))) return null;
-  return {id:a.id,title:a.title.slice(0,240),source:a.source.slice(0,100),summary:typeof a.summary==="string"?a.summary.slice(0,300):"",url,publishedAt:a.publishedAt,topics:Array.isArray(a.topics)?a.topics.filter(t=>TOPICS.includes(t)):[],feedId:typeof a.feedId==="string"?a.feedId:"",localFeed:typeof a.feedId==="string"&&a.feedId.startsWith("localfeed-")};
+  return {id:a.id,title:a.title.slice(0,240),source:a.source.slice(0,100),summary:typeof a.summary==="string"?a.summary.slice(0,300):"",url,publishedAt:a.publishedAt,topics:Array.isArray(a.topics)?a.topics.filter(t=>TOPICS.includes(t)):[],searchTags:Array.isArray(a.searchTags)?a.searchTags.filter(t=>typeof t==="string").slice(0,40).map(t=>t.slice(0,120)):[],excerptOnly:a.excerptOnly===true,feedId:typeof a.feedId==="string"?a.feedId:"",localFeed:typeof a.feedId==="string"&&a.feedId.startsWith("localfeed-")};
 }
 let pref=readPrefs(), page="Latest", query="", limit=24;
 let data={articles:[],sources:[],feeds:{},generatedAt:null}, loading=true, error="", toastTimer;
@@ -172,7 +172,7 @@ function terms(text){return [...new Set(text.split(",").map(t=>t.trim().toLowerC
 const articleHayCache=new WeakMap(),dateCache=new WeakMap();
 function hay(a){
   let text=articleHayCache.get(a);
-  if(text===undefined){text=(a.title+" "+a.summary+" "+a.topics.join(" ")+" "+a.source).toLowerCase();articleHayCache.set(a,text);}
+  if(text===undefined){text=(a.title+" "+a.summary+" "+a.topics.join(" ")+" "+(a.searchTags||[]).join(" ")+" "+a.source).toLowerCase();articleHayCache.set(a,text);}
   return text;
 }
 function publicationTime(a){
@@ -190,6 +190,16 @@ function relativeDate(s){
   if(hours<1) return "just now"; if(hours<24) return Math.floor(hours)+"h ago";
   if(hours<168) return Math.floor(hours/24)+"d ago";
   return shortDateFormat.format(new Date(s));
+}
+// Match ordinary singular/plural variations in custom topics without a network query.
+function customTopicHits(a,list){
+  const text=hay(a);
+  return list.some(t=>{
+    if(text.includes(t))return true;
+    const singular=/ies$/.test(t)?t.slice(0,-3)+"y":/[a-z]{4,}s$/.test(t)&&!/(ss|us|is)$/.test(t)?t.slice(0,-1):t;
+    if(singular!==t&&text.includes(singular))return true;
+    return false;
+  });
 }
 function hits(a,list){if(!list.length)return [];const h=hay(a);return list.filter(t=>h.includes(t));}
 const STOP = new Set("the a an to of in is for on and or as by with from at new after are be has have it that this says says will about why how what who over into more its".split(" "));
@@ -340,10 +350,10 @@ function filtered(){
   if(page==="Latest"){
     const tabs=new Set(navigationPages()),keywords=tabs.has("My keywords")?terms(pref.keywords):[];
     const custom=(pref.customTopics||[]).filter(t=>tabs.has(t.id)).map(t=>terms(t.keywords));
-    list=list.filter(a=>a.topics.some(t=>TOPICS.includes(t)&&tabs.has(t))||tabs.has(a.feedId)||(keywords.length&&hits(a,keywords).length)||custom.some(words=>hits(a,words).length));
+    list=list.filter(a=>a.topics.some(t=>TOPICS.includes(t)&&tabs.has(t))||tabs.has(a.feedId)||(keywords.length&&hits(a,keywords).length)||custom.some(words=>customTopicHits(a,words)));
   }else if(page==="My keywords")list=list.filter(a=>hits(a,terms(pref.keywords)).length);
   else if(TOPICS.includes(page)) list=list.filter(a=>a.topics.includes(page));
-  else if(page.startsWith("localtopic-")){const topic=pref.customTopics.find(t=>t.id===page);list=topic?list.filter(a=>hits(a,terms(topic.keywords)).length):[];}
+  else if(page.startsWith("localtopic-")){const topic=pref.customTopics.find(t=>t.id===page);list=topic?list.filter(a=>customTopicHits(a,terms(topic.keywords))):[];}
   else if(page.startsWith("localfeed-"))list=list.filter(a=>a.feedId===page);
   if(q)list=list.filter(a=>hay(a).includes(q));
   const result=[...list].sort((a,b)=>publicationTime(b)-publicationTime(a));
@@ -659,7 +669,7 @@ function visiblePreviewCandidate(now=Date.now()){
   const bottom=window.innerHeight,right=window.innerWidth;
   for(const anchor of $("feed").querySelectorAll("a.headline")){
     const article=previewArticles.get(anchor);
-    if(!article||!article.url||article.localFeed||article.feedId?.startsWith("localfeed-"))continue;
+    if(!article||!article.url||article.excerptOnly||article.localFeed||article.feedId?.startsWith("localfeed-"))continue;
     const r=anchor.getBoundingClientRect();
     // Headline cards are in normal vertical flow; once one is fully below
     // the viewport, the remaining cards cannot be visible.
@@ -748,7 +758,7 @@ async function openPreview(a){
   resetPreviewCopy();
   const summary=typeof a.summary==="string"?a.summary.trim():"";
   previewParagraphs(body,[summary||"No publisher-provided excerpt is available."]);
-  const useWorker=pref.previewEnabled&&pref.previewWorker&&!a.localFeed&&!a.feedId?.startsWith("localfeed-");
+  const useWorker=pref.previewEnabled&&pref.previewWorker&&!a.excerptOnly&&!a.localFeed&&!a.feedId?.startsWith("localfeed-");
   status.className="preview-status";
   status.textContent=useWorker?"Loading text preview…":summary?"Publisher-provided excerpt":"No text preview available";
   if(!dialog.open)showAppDialog(dialog);
@@ -1462,7 +1472,7 @@ function renderContent(){
     (page==="Saved"?list.length+" saved":groups.length+" stories · Updated "+relativeDate(data.generatedAt));
   const personal=page.startsWith("localfeed-"),personalStatus=localFeedStatus.get(page),personalCached=localFeedCache.get(page);
   if(personal)$("feedStatus").textContent=groups.length+" stories"+(personalStatus?" · "+personalStatus:personalCached?" · Cached":" · Refresh to load");
-  const feed=$("feed"),message=personal?[personalStatus?.startsWith("Unavailable")?"Custom feed unavailable":"No items yet",personalStatus?.startsWith("Unavailable")?"This site may not allow direct browser requests (CORS), or its RSS URL may have changed. Try another public feed.":"Refresh to load this feed. Only dated, readable items with HTTPS links are shown."]:loading?["Checking the news…","One moment."]:page==="Saved"?["Nothing saved yet","Use Save on any story to keep it here."]:!data.articles.length?["The first news update is pending","The scheduled collector will fill this reader as soon as the first feed snapshot is published."]:["No matching stories","Try another section or adjust your filters."];
+  const feed=$("feed"),message=personal?[personalStatus?.startsWith("Unavailable")?"Custom feed unavailable":"No items yet",personalStatus?.startsWith("Unavailable")?"This site may not allow direct browser requests (CORS), or its RSS URL may have changed. Try another public feed.":"Refresh to load this feed. Only dated, readable items with HTTPS links are shown."]:loading?["Checking the news…","One moment."]:page==="Saved"?["Nothing saved yet","Use Save on any story to keep it here."]:!data.articles.length?["The first news update is pending","The scheduled collector will fill this reader as soon as the first feed snapshot is published."]:["No matching stories",page.startsWith("localtopic-")?"No matches in the current shared news index. Try related keywords, refresh, or add a relevant RSS feed in Settings.":"Try another section or adjust your filters."];
   reconcileFeed(feed,groups.slice(0,limit).map(group=>({kind:"news",group})),message,!loading&&page!=="Saved"&&data.articles.length>0);
   $("more").hidden=groups.length<=limit;
 }
@@ -1502,19 +1512,19 @@ async function load(){
   if(cacheWrite)await cacheWrite;
 }
 function addInterestRow(interest={name:"",keywords:""}){
-  const list=$("researchInterests");if(list.children.length>=10)return;
+  const list=$("researchInterests");
   const row=el("div","interest-row"),head=el("div","interest-head"),name=el("input","field interest-name"),keywords=el("input","field interest-keywords"),remove=el("button","text-btn","Remove");
   name.value=interest.name;name.maxLength=50;name.placeholder="Topic name (e.g. Climate)";
   name.setAttribute("aria-label","Research topic name");name.autocomplete="off";
   keywords.value=interest.keywords;keywords.maxLength=400;keywords.placeholder="Keywords, phrases, synonyms";
   keywords.setAttribute("aria-label","Research topic keywords");keywords.autocomplete="off";
-  remove.type="button";remove.addEventListener("click",()=>{row.remove();$("addInterest").disabled=false;});
+  remove.type="button";remove.addEventListener("click",()=>{row.remove();renderSettingsResearchTags();});
+  name.addEventListener("input",renderSettingsResearchTags);
   head.append(name,remove);row.append(head,keywords);list.append(row);
-  $("addInterest").disabled=list.children.length>=10;
 }
 function setInterestRows(interests){
-  $("researchInterests").replaceChildren();$("addInterest").disabled=false;
-  interests.forEach(addInterestRow);
+  $("researchInterests").replaceChildren();
+  interests.forEach(addInterestRow);renderSettingsResearchTags();
 }
 // A dedicated grip leaves the checkboxes and scrolling independent of reordering.
 function weightRows(container){return [...container.querySelectorAll(".weight-row")];}
@@ -1589,7 +1599,7 @@ function wireWeightReordering(container){
 }
 function addCustomRow(kind,value={}){
   const isFeed=kind==="feed",list=$(isFeed?"customFeeds":"customTopics");
-  if(list.children.length>=(isFeed?10:12))return;
+  if(isFeed&&list.children.length>=10)return;
   const row=el("div","interest-row custom-row"),head=el("div","interest-head"),name=el("input","field custom-name"),detail=el("input","field custom-detail"),remove=el("button","text-btn","Remove"),enabled=el("input");
   row.dataset.id=value.id||newLocalID(isFeed?"localfeed-":"localtopic-");
   name.value=value.name||"";name.maxLength=50;name.placeholder=isFeed?"Feed name (optional)":"Topic name, e.g. Gardening";
@@ -1628,41 +1638,69 @@ function readCustomRows(kind){
 let welcomeTags=[];
 function mergeWelcomeTags(existing,raw){
   const topics=normalizeCustomTopics(existing),seen=new Set(topics.map(t=>t.name.toLowerCase()));
-  let added=0,limited=false;
+  let added=0;
   for(const value of String(raw||"").split(",")){
     const name=value.trim().slice(0,50),key=name.toLowerCase();
     if(!name||seen.has(key))continue;
-    if(topics.length>=12){limited=true;break;}
     topics.push({id:newLocalID("localtopic-"),name,keywords:name,enabled:true});
     seen.add(key);added++;
   }
-  return {topics,added,limited};
+  return {topics,added};
 }
-function renderWelcomeTags(){
-  const list=$("welcomeTags");list.replaceChildren();
-  for(const tag of welcomeTags){
+function renderTagChips(list,tags,onRemove){
+  list.replaceChildren();
+  for(const tag of tags){
     const chip=el("span","welcome-tag"),remove=el("button","tag-remove","×");
     remove.type="button";remove.setAttribute("aria-label","Remove "+tag.name);
-    remove.addEventListener("click",()=>{welcomeTags=welcomeTags.filter(t=>t.id!==tag.id);$("welcomeTagStatus").hidden=true;renderWelcomeTags();});
+    remove.addEventListener("click",()=>onRemove(tag));
     chip.append(el("span","",tag.name),remove);list.append(chip);
   }
 }
-function addWelcomeTags(){
-  const input=$("welcomeTagInput"),status=$("welcomeTagStatus");
-  const raw=input.value;
-  if(!raw.trim())return true;
-  const result=mergeWelcomeTags(welcomeTags,raw);
-  welcomeTags=result.topics;input.value="";renderWelcomeTags();
-  status.hidden=!result.limited;
-  status.textContent=result.limited?"You can have up to 12 custom news tabs.":"";
-  return !result.limited;
+function renderWelcomeTags(){
+  renderTagChips($("welcomeTags"),welcomeTags,tag=>{welcomeTags=welcomeTags.filter(t=>t.id!==tag.id);renderWelcomeTags();});
 }
-function parseWelcomeResearchTopics(raw,existing=[]){
-  const known=new Map(existing.map(t=>[t.name.toLowerCase(),t]));
-  return normalizeInterests(String(raw||"").split(",").map(value=>{
+function addWelcomeTags(){
+  const input=$("welcomeTagInput"),raw=input.value;
+  if(!raw.trim())return true;
+  welcomeTags=mergeWelcomeTags(welcomeTags,raw).topics;input.value="";renderWelcomeTags();
+  return true;
+}
+let welcomeResearchTags=[];
+function mergeResearchTags(existing,raw){
+  return normalizeInterests([...existing,...String(raw||"").split(",").map(value=>{
     const name=value.trim().slice(0,50);
-    return known.get(name.toLowerCase())||{name,keywords:name};
-  }));
+    return {name,keywords:name};
+  })]);
+}
+function renderWelcomeResearchTags(){
+  renderTagChips($("welcomeResearchTags"),welcomeResearchTags,tag=>{
+    welcomeResearchTags=welcomeResearchTags.filter(t=>t!==tag);renderWelcomeResearchTags();
+  });
+}
+function addWelcomeResearchTags(){
+  const input=$("welcomeResearchInput");
+  if(!input.value.trim())return;
+  welcomeResearchTags=mergeResearchTags(welcomeResearchTags,input.value);
+  input.value="";renderWelcomeResearchTags();
+}
+function settingsResearchRows(){
+  return [...$("researchInterests").querySelectorAll(".interest-row")];
+}
+function readResearchRows(){
+  return normalizeInterests(settingsResearchRows().map(row=>({name:row.querySelector(".interest-name").value,keywords:row.querySelector(".interest-keywords").value.trim()||row.querySelector(".interest-name").value})));
+}
+function renderSettingsResearchTags(){
+  const rows=settingsResearchRows(),tags=rows.map(row=>({row,name:row.querySelector(".interest-name").value.trim()})).filter(t=>t.name);
+  renderTagChips($("settingsResearchTags"),tags,tag=>{tag.row.remove();renderSettingsResearchTags();});
+}
+function addSettingsResearchTags(){
+  const input=$("settingsResearchInput");
+  if(!input.value.trim())return;
+  const names=new Set(settingsResearchRows().map(row=>row.querySelector(".interest-name").value.trim().toLowerCase()));
+  for(const tag of mergeResearchTags([],input.value)){
+    if(!names.has(tag.name.toLowerCase())){addInterestRow(tag);names.add(tag.name.toLowerCase());}
+  }
+  input.value="";renderSettingsResearchTags();
 }
 function syncWelcomeResearch(){
   $("welcomeResearchTopics").hidden=!$("welcomeResearch").checked;
@@ -1677,10 +1715,11 @@ function initializeWelcome(){
     check.type="checkbox";check.checked=pref.weights[name]>0;check.dataset.topic=name;label.append(check,el("span","",DISPLAY[name]||name));controls.append(label);
   }
   $("welcomeResearch").checked=!pref.hiddenTabs.includes("Research");
-  $("welcomeResearchInput").value=pref.researchInterests.map(t=>t.name).join(", ");
+  welcomeResearchTags=normalizeInterests(pref.researchInterests);
+  $("welcomeResearchInput").value="";renderWelcomeResearchTags();
   syncWelcomeResearch();
   welcomeTags=normalizeCustomTopics(pref.customTopics);
-  $("welcomeTagInput").value="";$("welcomeTagStatus").hidden=true;renderWelcomeTags();
+  $("welcomeTagInput").value="";renderWelcomeTags();
 }
 function completeWelcome(useChoices){
   if(useChoices){
@@ -1691,7 +1730,8 @@ function completeWelcome(useChoices){
     const researchEnabled=$("welcomeResearch").checked;
     pref.hiddenTabs=researchEnabled?pref.hiddenTabs.filter(t=>t!=="Research"):[...new Set([...pref.hiddenTabs,"Research"])];
     if(researchEnabled){
-      pref.researchInterests=parseWelcomeResearchTopics($("welcomeResearchInput").value,pref.researchInterests);
+      addWelcomeResearchTags();
+      pref.researchInterests=normalizeInterests(welcomeResearchTags);
       researchTheme=pref.researchInterests.length?"My interests":"All papers";
     }
   }
@@ -1736,7 +1776,7 @@ function openSettings(){
     check.type="checkbox";check.checked=!pref.hiddenTabs.includes(t);check.dataset.page=t;
     row.append(check,el("span","",t));utilities.append(row);
   }
-  setInterestRows(pref.researchInterests);populateCustomSettings();
+  $("settingsResearchInput").value="";setInterestRows(pref.researchInterests);populateCustomSettings();
   $("keywords").value=pref.keywords;$("ignored").value=pref.ignored;$("theme").value=pref.theme;
   $("previewEnabled").checked=pref.previewEnabled;
   $("previewPreload").checked=pref.previewPreload;
@@ -1763,8 +1803,8 @@ function saveSettings(){
   pref.tabOrder=normalizeTabOrder(pref.tabOrder,pref.topicOrder,pref);
   pref.hiddenTabs=[...$("utilityTabs").querySelectorAll("input")].filter(n=>!n.checked).map(n=>n.dataset.page);
   pref.keywords=$("keywords").value.slice(0,1000);pref.ignored=$("ignored").value.slice(0,1000);pref.theme=$("theme").value;
-  const rows=[...$("researchInterests").querySelectorAll(".interest-row")];
-  const interests=normalizeInterests(rows.map(row=>({name:row.querySelector(".interest-name").value,keywords:row.querySelector(".interest-keywords").value})));
+  addSettingsResearchTags();
+  const interests=readResearchRows();
   const sameInterests=JSON.stringify(interests)===JSON.stringify(pref.researchInterests);
   pref.researchInterests=interests;
   if(!sameInterests)researchTheme=pref.researchInterests.length?"My interests":"All papers";
@@ -1803,9 +1843,12 @@ $("researchSort").addEventListener("change",e=>{researchSort=e.target.value;limi
 $("settings").addEventListener("click",openSettings);
 wireWeightReordering($("weights"));
 wireNavigationReordering($("navigation"));
-$("addInterest").addEventListener("click",()=>addInterestRow());
+for(const [input,button,add] of [["welcomeResearchInput","welcomeResearchAdd",addWelcomeResearchTags],["settingsResearchInput","addInterest",addSettingsResearchTags]]){
+  $(button).addEventListener("click",()=>{add();$(input).focus();});
+  $(input).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();add();}});
+}
 $("starterInterests").addEventListener("click",()=>{if(!$("researchInterests").children.length||confirm("Replace research topics with the neuroscience starter set?"))setInterestRows(STARTER_RESEARCH);});
-$("clearInterests").addEventListener("click",()=>setInterestRows([]));
+$("clearInterests").addEventListener("click",()=>{$("settingsResearchInput").value="";setInterestRows([]);});
 $("about").addEventListener("click",openPrivacy);
 $("aboutSettings").addEventListener("click",openPrivacy);
 $("closeSettings").addEventListener("click",()=>closeAppDialog($("settingsDialog")));

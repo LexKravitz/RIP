@@ -56,7 +56,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=47","style.css?v=47","install.js?v=47"]){
+  for(const asset of ["app.js?v=48","style.css?v=48","install.js?v=48"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -195,4 +195,15 @@ test("Settings puts the local data summary and clear everything first",()=>{
   assert.match(settings,/id="installApp"[^>]*><span class="install-shortcut-icon"/);
   assert.equal((settings.match(/id="installApp"/g)||[]).length,1);
   assert.equal((settings.match(/id="reset"/g)||[]).length,1);
+});
+
+test("settings consolidates the local-data heading into the subtitle and retains the counts",()=>{
+  const html=read("index.html"),settings=html.slice(html.indexOf('<dialog id="settingsDialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="settingsDialog"')));
+  assert.match(settings,/<p id="localDataTitle">Everything is saved on this device only.<\/p>/);
+  assert.match(settings,/class="local-data-summary" aria-labelledby="localDataTitle"/);
+  assert.ok(!settings.includes('<h3 id="localDataTitle">'));
+  assert.match(settings,/<ul id="localDataSummary"><\/ul>/);
+  const css=read("style.css");
+  assert.match(css,/#settingsDialog \.dialog-head\{[^}]*padding-top:9px;padding-bottom:9px/);
+  assert.match(css,/\.local-data-summary ul\{[^}]*line-height:1.35/);
 });

@@ -154,11 +154,12 @@ function normalizeArticle(a){
   const url=cleanLink(a.url); if(!url || !Number.isFinite(Date.parse(a.publishedAt))) return null;
   return {id:a.id,title:a.title.slice(0,240),source:a.source.slice(0,100),summary:typeof a.summary==="string"?a.summary.slice(0,300):"",url,publishedAt:a.publishedAt,topics:Array.isArray(a.topics)?a.topics.filter(t=>TOPICS.includes(t)):[],searchTags:Array.isArray(a.searchTags)?a.searchTags.filter(t=>typeof t==="string").slice(0,40).map(t=>t.slice(0,120)):[],excerptOnly:a.excerptOnly===true,feedId:typeof a.feedId==="string"?a.feedId:"",localFeed:typeof a.feedId==="string"&&a.feedId.startsWith("localfeed-")};
 }
-let pref=readPrefs(), page="Latest", query="", limit=24;
+let pref=readPrefs(), page="Latest", query="", limit=24, resettingLocalData=false;
 let data={articles:[],sources:[],feeds:{},generatedAt:null}, loading=true, error="", toastTimer;
 const RESEARCH_THEMES=["All papers","Intersection","Dopamine","Basal ganglia","Feeding & obesity","Mouse studies"];
 let research={papers:[],generatedAt:null}, researchLoading=false, researchLoaded=false, researchFromCache=false, researchError="", researchTheme=pref.researchInterests.length?"My interests":"All papers",researchSort="relevance";
 function writePrefs(){
+  if(resettingLocalData)return false;
   try {localStorage.setItem(KEY,JSON.stringify(pref));return true;}
   catch {toast("Storage is unavailable. Changes will last only until this tab closes.");return false;}
 }
@@ -254,6 +255,7 @@ function readLocalFeedCache(){
   }catch{}
 }
 function saveLocalFeedCache(){
+  if(resettingLocalData)return;
   try{localStorage.setItem(LOCAL_FEEDS_KEY,JSON.stringify(Object.fromEntries(localFeedCache)));}catch{}
 }
 function pruneLocalFeedCache(){
@@ -659,7 +661,7 @@ function pausePreviewPreload(keepKey=""){
   }
 }
 function canPreloadPreviews(){
-  if(!pref.previewEnabled||!pref.previewPreload||!pref.previewWorker||document.hidden||Date.now()<previewBackoffUntil)return false;
+  if(resettingLocalData||!pref.previewEnabled||!pref.previewPreload||!pref.previewWorker||document.hidden||Date.now()<previewBackoffUntil)return false;
   if($("previewDialog").open||$("settingsDialog").open||$("privacyDialog").open||$("installDialog").open||pendingTabView)return false;
   const connection=navigator.connection;
   return navigator.onLine!==false&&!connection?.saveData&&!["slow-2g","2g"].includes(connection?.effectiveType);
@@ -925,13 +927,14 @@ function readReadingPosition(){
   }catch{/* Storage may be blocked or malformed. Keep session-only state. */}
 }
 function persistReadingPosition(){
+  if(resettingLocalData)return;
   try{
     if(!pendingTabView)tabViews.set(page,captureTabView());
     localStorage.setItem(VIEW_KEY,JSON.stringify({page,views:Object.fromEntries(tabViews),researchTheme,researchSort}));
   }catch{/* The reader works with memory only when storage is unavailable. */}
 }
 function scheduleReadingPositionSave(){
-  if(viewSaveTimer!==null)return;
+  if(resettingLocalData||viewSaveTimer!==null)return;
   viewSaveTimer=setTimeout(()=>{viewSaveTimer=null;persistReadingPosition();},400);
 }
 function flushReadingPosition(){
@@ -1406,6 +1409,7 @@ async function readResearchCache(){
   }catch{return null;}
 }
 async function writeResearchCache(response){
+  if(resettingLocalData)return;
   try{const cache=await caches.open(RESEARCH_CACHE);await cache.put(researchCacheURL(),response);}catch{}
 }
 async function loadResearch(force=false){
@@ -1488,6 +1492,7 @@ async function readNewsCache(){
   }catch{return null;}
 }
 async function writeNewsCache(response){
+  if(resettingLocalData)return;
   try{const cache=await caches.open(RESEARCH_CACHE);await cache.put(newsCacheURL(),response);}catch{}
 }
 async function load(){
@@ -1760,8 +1765,52 @@ async function importPreferences(file){
     writePrefs();applyTheme();initializeWelcome();closeAppDialog($("settingsDialog"));render();ensurePageResearch();loadCustomFeeds();jumpToTop();toast("Settings imported locally.");
   }catch{toast("Could not import this settings file. Choose a valid RIP JSON export.");}
 }
+function localDataSummary(settings=pref){
+  const saved=Object.keys(settings.saved).length,hidden=settings.hidden.length;
+  return [
+    "Topics, research interests, RSS feeds, filters and appearance",
+    saved+" saved "+(saved===1?"item":"items")+" · "+hidden+" dismissed",
+    "Last tab, search and reading positions",
+    "Cached news, papers and feeds; optional preview preload count"
+  ];
+}
+function renderLocalDataSummary(){
+  $("localDataSummary").replaceChildren(...localDataSummary().map(text=>el("li","",text)));
+  $("localDataError").hidden=true;
+}
+async function clearLocalReaderStorage(){
+  // Other LexKravitz GitHub Pages apps share this origin. Never use
+  // localStorage.clear() or delete every Cache Storage cache.
+  for(const key of [KEY,VIEW_KEY,LOCAL_FEEDS_KEY,PRELOAD_BUDGET_KEY])localStorage.removeItem(key);
+  // Keep the public app shell installed. Remove only this app path's shared
+  // data snapshots; the next ordinary load downloads fresh headlines.
+  if(typeof caches!=="undefined"){
+    const cache=await caches.open(RESEARCH_CACHE);
+    await Promise.all([cache.delete(newsCacheURL()),cache.delete(researchCacheURL())]);
+  }
+}
+async function resetLocalData(){
+  if(resettingLocalData||!confirm("Clear everything saved by RIP on this device? Your topics, settings, saved items, dismissals, reading positions and cached feeds will be removed. You'll return to first-time setup. This cannot be undone."))return;
+  const button=$("reset"),status=$("localDataError");
+  resettingLocalData=true;button.disabled=true;status.hidden=true;
+  // Stop local writes and speculative fetches before deleting storage.
+  pausePreviewPreload();stopPreview();
+  for(const entry of previewInflight.values())entry.controller.abort();
+  previewCache.clear();
+  clearTimeout(viewSaveTimer);viewSaveTimer=null;
+  try{
+    await clearLocalReaderStorage();
+  }catch{
+    resettingLocalData=false;button.disabled=false;
+    status.textContent="Couldn't clear all local data. Try again, or clear RIP's site data in your browser.";status.hidden=false;return;
+  }
+  // A fresh page starts from cloneDefault(), including onboarded:false.
+  // Guard pagehide/visibilitychange so the old tab cannot re-save its state.
+  try{history.replaceState(null,"","./");}catch{}
+  location.reload();
+}
 function openSettings(){
-  pausePreviewPreload();
+  pausePreviewPreload();renderLocalDataSummary();
   const weights=$("weights");weights.replaceChildren();
   for(const t of normalizeTopicOrder(pref.topicOrder)){
     const row=el("div","weight-row"),grip=el("button","weight-grip","⠿"),lab=el("label","",DISPLAY[t]||t),input=el("input");
@@ -1866,7 +1915,7 @@ $("closePrivacy").addEventListener("click",()=>closeAppDialog($("privacyDialog")
 $("saveSettings").addEventListener("click",saveSettings);
 $("more").addEventListener("click",()=>{limit+=24;render();persistReadingPosition();});
 $("search").addEventListener("input",e=>{query=e.target.value;limit=24;pendingTabView=null;render();persistReadingPosition();});
-$("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories, dismissals and reading positions on this device?")){pref=cloneDefault();pref.onboarded=true;clearReadingPosition();pruneLocalFeedCache();updatePreviewPreloadSettings();previewCache.clear();researchTheme=pref.researchInterests.length?"My interests":"All papers";researchSort="relevance";page="Latest";query="";$("search").value="";limit=24;writePrefs();applyTheme();closeAppDialog($("settingsDialog"));render();ensurePageResearch();jumpToTop();toast("Local data reset.");}});
+$("reset").addEventListener("click",resetLocalData);
 try{history.scrollRestoration="manual";}catch{}
 readLocalFeedCache();readReadingPosition();applyTheme();initializeWelcome();load().then(()=>{if($("privacyDialog").open)updatePrivacyStatus();});ensurePageResearch();loadCustomFeeds();revealActiveTab();
 if(new URLSearchParams(location.search).get("about")==="1")openPrivacy();

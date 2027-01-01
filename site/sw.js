@@ -3,12 +3,12 @@
 // Never intercept publisher links or requests outside RIP.
 // Separate the new path’s app shell from the old installation’s cache.
 const PREFIX="rip-pwa-";
-const SHELL=PREFIX+"shell-v43";
+const SHELL=PREFIX+"shell-v44";
 // Keep the existing public snapshot cache name for the frontend.
 const FEEDS="newsreader-pwa-feeds-v1";
 const urlFor=path=>new URL(path,self.registration.scope).href;
 const home=urlFor("./"),about=urlFor("./about.html");
-const shellFiles=["./","./about.html","./style.css?v=43","./app.js?v=43","./install.js?v=43","./manifest.webmanifest?v=43","./icons/untracked-192.png","./icons/untracked-512.png","./icons/untracked-touch.png","./icons/untracked-192.png?v=43","./icons/untracked-touch.png?v=43"].map(urlFor);
+const shellFiles=["./","./about.html","./style.css?v=44","./app.js?v=44","./install.js?v=44","./manifest.webmanifest?v=44","./icons/untracked-192.png","./icons/untracked-512.png","./icons/untracked-touch.png","./icons/untracked-192.png?v=44","./icons/untracked-touch.png?v=44"].map(urlFor);
 const dataFiles=["./feed.json","./research.json"].map(urlFor);
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(SHELL).then(cache=>cache.addAll(shellFiles.map(url=>new Request(url,{cache:"reload",credentials:"omit"})))));

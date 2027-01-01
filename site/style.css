@@ -124,7 +124,12 @@ button:disabled{cursor:wait;opacity:.6}
 .source-row .status{font-size:11px;color:var(--muted);text-align:right}
 .source-row .status.ok{color:var(--accent)}
 .dialog-foot{padding:12px 22px;border-top:1px solid var(--line);display:flex;justify-content:flex-end}
-.reset-row{border-top:1px solid var(--line);padding-top:15px;margin-top:20px}
+.local-data-summary{padding:5px 0 15px;border-bottom:1px solid var(--line);margin-bottom:13px}
+.local-data-summary h3{margin:5px 0 5px}
+.local-data-summary ul{font-size:13px;line-height:1.5;color:var(--muted);margin:5px 0 10px;padding-left:19px}
+.local-data-actions{display:flex;align-items:center;gap:9px 12px;flex-wrap:wrap}
+.clear-data{border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:40px}
+.local-data-summary #localDataError{margin:8px 0 0;color:var(--danger)}
 .danger{color:var(--danger)}
 .privacy-copy p{color:var(--muted);font-size:14px}
 .privacy-copy a{color:var(--accent)}

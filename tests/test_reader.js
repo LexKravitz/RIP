@@ -8,7 +8,7 @@ const code=full.slice(0, full.indexOf('$("refresh").addEventListener'));
 function run(source,fresh=false){
   const store=new Map();
   if(!fresh)store.set("newsreader.preferences.v1",JSON.stringify({theme:"dark",hiddenTabs:[]}));
-  const context=vm.createContext({URL,Date,Intl,console,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)}});
+  const context=vm.createContext({URL,Date,Intl,console,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}});
   vm.runInContext(code,context);
   return vm.runInContext(source,context);
 }
@@ -744,4 +744,35 @@ test("motorcycles matches singular headline words and specialist publisher metad
     data.articles=[normalizeArticle({...base,id:"singular",title:"A new motorcycle"}),normalizeArticle({...base,id:"tagged",title:"Honda unveils its latest model",searchTags:["Motorcycling","motorcycles"],excerptOnly:true}),normalizeArticle({...base,id:"other",title:"Climate news"})];
     page=topic.id;const matches=filtered();page="Latest";const latest=filtered();
     matches.length===2&&latest.length===2&&matches.some(a=>a.excerptOnly)&&matches.every(a=>a.id!=="other")`,true),true);
+});
+
+test("local storage summary reports saved and dismissed totals without a reading log",()=>{
+  assert.equal(run(`pref.saved={one:{id:"one"}};pref.hidden=["first","second"];
+    localDataSummary().includes("1 saved item · 2 dismissed")&&localDataSummary().some(s=>s.includes("reading positions"))`),true);
+});
+test("clear everything removes all RIP personal storage and only this app's public snapshots",async()=>{
+  assert.equal(await run(`(async()=>{
+    for(const key of [KEY,VIEW_KEY,LOCAL_FEEDS_KEY,PRELOAD_BUDGET_KEY])localStorage.setItem(key,"old");
+    localStorage.setItem("other-app-key","keep");
+    const deleted=[];globalThis.location={href:"https://lexkravitz.github.io/RIP/"};
+    globalThis.caches={open:async name=>({delete:async url=>{deleted.push([name,url]);return true;}})};
+    await clearLocalReaderStorage();
+    const defaults=readPrefs();
+    return [KEY,VIEW_KEY,LOCAL_FEEDS_KEY,PRELOAD_BUDGET_KEY].every(k=>localStorage.getItem(k)===null)&&
+      localStorage.getItem("other-app-key")==="keep"&&!defaults.onboarded&&defaults.theme==="dark"&&
+      defaults.researchInterests.length===0&&defaults.customTopics.length===0&&
+      deleted.length===2&&deleted.every(([cache,url])=>cache===RESEARCH_CACHE&&url.startsWith("https://lexkravitz.github.io/RIP/"));
+  })()`,true),true);
+});
+test("canceling clear everything makes no changes; confirmed reset reloads first-run and blocks old tab writes",async()=>{
+  assert.equal(await run(`(async()=>{
+    const button={disabled:false},status={hidden:true};globalThis.document={getElementById:id=>id==="reset"?button:status};
+    globalThis.clearTimeout=()=>{};globalThis.confirm=()=>false;globalThis.history={replaceState(){}};
+    let reloads=0;globalThis.location={href:"https://lexkravitz.github.io/RIP/",reload:()=>{reloads++;}};
+    pref.onboarded=true;pref.customTopics=mergeWelcomeTags([],"motorcycles").topics;writePrefs();
+    await resetLocalData();if(!localStorage.getItem(KEY)||reloads!==0)return false;
+    globalThis.confirm=()=>true;await resetLocalData();
+    writePrefs();persistReadingPosition();saveLocalFeedCache();
+    return reloads===1&&resettingLocalData&&button.disabled&&[KEY,VIEW_KEY,LOCAL_FEEDS_KEY,PRELOAD_BUDGET_KEY].every(k=>localStorage.getItem(k)===null)&&!readPrefs().onboarded;
+  })()`,true),true);
 });

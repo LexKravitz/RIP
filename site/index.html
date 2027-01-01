@@ -11,16 +11,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="RIP">
-  <link rel="manifest" href="manifest.webmanifest?v=32">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=32">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=32">
+  <link rel="manifest" href="manifest.webmanifest?v=33">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=33">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=33">
   <title>RIP — Read in Peace</title>
-  <link rel="stylesheet" href="style.css?v=32">
+  <link rel="stylesheet" href="style.css?v=33">
 </head>
 <body>
 <header class="topbar">
   <div class="top-inner">
-    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=32" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/UntrackedNews" aria-label="RIP version 32 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v32 · GitHub ↗</a></div>
+    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=33" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/RIP" aria-label="RIP version 33 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v33 · GitHub ↗</a></div>
     <div class="top-actions">
       <button class="privacy" id="about" aria-label="Privacy and sources"><span class="green-dot"></span><span>No tracking</span></button>
       <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
@@ -95,7 +95,7 @@
     <p class="hint">Optional: send visible article URLs to the preview service before you tap. Text is cached in memory; preloading is limited to 30 articles per day on this browser. Turn off preloading for click-only requests, or disable text previews for local RSS excerpts.</p>
     <details class="preview-setup"><summary>Advanced: preview service</summary>
       <label for="previewWorker">Custom preview Worker (optional)</label><input id="previewWorker" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://untracked-preview.your-account.workers.dev">
-      <p class="hint">Leave blank to use the app’s free default service. <a href="https://github.com/LexKravitz/UntrackedNews/blob/main/worker/README.md" target="_blank" rel="noopener noreferrer">Set up a free Worker ↗</a>. Article URLs are sent only when you open a preview, unless preloading is enabled.</p>
+      <p class="hint">Leave blank to use the app’s free default service. <a href="https://github.com/LexKravitz/RIP/blob/main/worker/README.md" target="_blank" rel="noopener noreferrer">Set up a free Worker ↗</a>. Article URLs are sent only when you open a preview, unless preloading is enabled.</p>
     </details>
     <h3>Transfer settings</h3>
     <p class="hint">Save changes first, then export a local JSON file of your settings, custom feeds, saved stories and dismissals, or import one on another device. No account or cloud sync. The file contains your preferences; share it only with people you trust.</p>
@@ -122,12 +122,12 @@
     <h3>Chronological news</h3>
     <p>News is sorted newest first and similar headlines are grouped approximately. Topic and keyword tabs filter the same public list. There is no personalized news ranking.</p>
     <h3>Feed status</h3><div id="statusList" class="sources"></div>
-    <p><a href="https://github.com/LexKravitz/UntrackedNews" target="_blank" rel="noopener noreferrer">View the open-source code ↗</a></p>
+    <p><a href="https://github.com/LexKravitz/RIP" target="_blank" rel="noopener noreferrer">View the open-source code ↗</a></p>
   </div>
 </dialog>
 <dialog id="installDialog" class="dialog" aria-labelledby="installTitle">
   <div class="dialog-head">
-    <div class="install-brand"><img src="icons/untracked-192.png?v=32" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
+    <div class="install-brand"><img src="icons/untracked-192.png?v=33" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
     <button id="closeInstall" class="icon-btn" aria-label="Close installation instructions">×</button>
   </div>
   <div class="dialog-scroll">
@@ -155,8 +155,8 @@
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=32"></script>
-<script src="install.js?v=32"></script>
+<script src="app.js?v=33"></script>
+<script src="install.js?v=33"></script>
 </body>
 </html>
 

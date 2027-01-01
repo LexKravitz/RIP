@@ -1,8 +1,8 @@
-// Untracked News: optional, on-demand public text-only articles. No dependencies.
+// RIP — Read in Peace: optional, on-demand public text-only articles. No dependencies.
 // Deploy as a Cloudflare Worker (Free); disable Workers Logs and traces.
 const ORIGIN = "https://lexkravitz.github.io";
 const AGENT = "UntrackedNewsPreview";
-const UA = AGENT + "/3.0 (+https://github.com/LexKravitz/UntrackedNews)";
+const UA = AGENT + "/3.0 (+https://github.com/LexKravitz/RIP)";
 const DOMAINS = ["npr.org","theguardian.com","quantamagazine.org","sciencedaily.com",
   "hackaday.com","theregister.com","theregister.co.uk","eff.org","missouriindependent.com",
   "nextstl.com","ksdk.com","pmc.ncbi.nlm.nih.gov"];
@@ -233,7 +233,7 @@ function respond(data,status=200,origin=null){
 const fail=(origin,status=200)=>respond({ok:false,message:"Text preview unavailable. Open the original article."},status,origin);
 export async function handle(request,fetcher=fetch,extract=extractExcerpt,policyCache=null){
   const url=new URL(request.url),origin=request.headers.get("Origin");
-  if(request.method==="GET"&&url.pathname==="/")return respond({service:"Untracked News preview",version:3},200,origin);
+  if(request.method==="GET"&&url.pathname==="/")return respond({service:"RIP preview",version:3},200,origin);
   if(url.pathname!=="/preview"||origin!==ORIGIN)return fail(origin,403);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{
     "Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS",

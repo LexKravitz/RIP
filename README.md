@@ -1,14 +1,14 @@
 # RIP — Read in Peace
 
-Formerly Untracked News.
+Formerly Untracked News. If you installed the old home-screen shortcut, open the new address and install it again. Browser-local settings use the same storage keys.
 
-**[Launch RIP →](https://lexkravitz.github.io/UntrackedNews/)**
+**[Launch RIP →](https://lexkravitz.github.io/RIP/)**
 
 A free, simple news reader for people who want to read the news without being tracked, nudged by an algorithm, or sent to paywalled articles.
 
 No account. No ads. No personalized news ranking.
 
-[Why RIP exists: our philosophy](https://lexkravitz.github.io/UntrackedNews/about.html).
+[Why RIP exists: our philosophy](https://lexkravitz.github.io/RIP/about.html).
 
 ## How to use it
 
@@ -52,7 +52,7 @@ python3 scripts/update_research.py
 python3 -m http.server --directory site 8080
 ```
 
-Visit [http://localhost:8080](http://localhost:8080). The collectors use Python's standard library. To publish a fork, enable GitHub Pages with GitHub Actions as its source and run **Refresh and publish Untracked News**.
+Visit [http://localhost:8080](http://localhost:8080). The collectors use Python's standard library. To publish a fork, enable GitHub Pages with GitHub Actions as its source and run **Refresh and publish RIP**.
 
 Article text belongs to its publishers. The app is a link and preview reader, not an article mirror; publisher access restrictions and content-use policies take precedence.
 

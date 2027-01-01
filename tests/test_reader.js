@@ -284,18 +284,18 @@ test("paper results reuse a cached sort and invalidate when filters or dismissal
     query="not a match";reused&&hidden&&restored&&paperResults().length===0`),true);
 });
 
-const researchURL="https://lexkravitz.github.io/UntrackedNews/research.json";
+const researchURL="https://lexkravitz.github.io/RIP/research.json";
 const snapshot=(id)=>({schemaVersion:1,generatedAt:"2026-12-31T12:00:00Z",papers:[{id:"paper-pmc"+id,pmcid:"PMC"+id,title:"Dopamine in mice",publishedAt:"2026-12-31"}]});
 function researchContext(storage,fetcher,cached=true){
   const cache={match:async key=>storage.get(key)?.clone(),put:async(key,response)=>storage.set(key,response.clone())};
-  const vmctx=vm.createContext({URL,Date,Intl,console,Response,location:{href:"https://lexkravitz.github.io/UntrackedNews/?install=1"},
+  const vmctx=vm.createContext({URL,Date,Intl,console,Response,location:{href:"https://lexkravitz.github.io/RIP/?install=1"},
     localStorage:{getItem:()=>null},caches:{open:async name=>{assert.equal(name,"newsreader-pwa-feeds-v1");if(!cached)throw Error("disabled");return cache;}},fetch:fetcher});
   vm.runInContext(code,vmctx);
   vm.runInContext("render=()=>{};researchTheme='All papers'",vmctx);
   return source=>vm.runInContext(source,vmctx);
 }
 test("news paints a cached snapshot before the network request finishes, then refreshes it",async()=>{
-  const feedURL="https://lexkravitz.github.io/UntrackedNews/feed.json";
+  const feedURL="https://lexkravitz.github.io/RIP/feed.json";
   const news=id=>({schemaVersion:1,generatedAt:"2026-12-31",articles:[{id,title:"Headline "+id,source:"A",url:"https://www.npr.org/"+id,topics:["Science"],publishedAt:"2026-12-31"}]});
   const stored=new Map([[feedURL,Response.json(news("old"))]]);let networkDone,networkStarted;
   const start=new Promise(resolve=>{networkStarted=resolve;});

@@ -1,4 +1,4 @@
-name: Refresh and publish Untracked News
+name: Refresh and publish RIP
 
 on:
   push:

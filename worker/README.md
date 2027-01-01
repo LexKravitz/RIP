@@ -10,7 +10,7 @@ The official RIP app uses a free Cloudflare Worker to fetch the available articl
 4. Open **Edit code**. Replace the example code with the entire contents of [preview.mjs](preview.mjs) (use the Raw button to copy the file), then click **Deploy**.
 5. In the Worker's settings, turn off **Workers Logs**, **invocation logs**, and **traces / observability** if enabled. Do not add paid services.
 6. Copy the Worker's address, for example `https://untracked-preview.YOUR-ACCOUNT.workers.dev`. Opening its root should show a small JSON service/version response.
-7. In [RIP](https://lexkravitz.github.io/UntrackedNews/), open **Settings → Text previews → Advanced: preview service**, paste the address, and select Done.
+7. In [RIP](https://lexkravitz.github.io/RIP/), open **Settings → Text previews → Advanced: preview service**, paste the address, and select Done.
 
 You can now tap headlines. The preview service uses no account, API key, database, paid model, or browser tracking script. It uses Cloudflare's native streaming HTML parser. Free limits can make some pages unavailable; the app will keep working with the RSS excerpt. Do not upgrade to a paid Workers plan solely to enable this feature.
 

@@ -29,7 +29,7 @@ function worker(){
   const handlers={},stored=new Map();
   const cache={match:async key=>stored.get(key),put:async(key,value)=>{stored.set(key,value);},addAll:async()=>{}};
   let network=async()=>new Response("feed");
-  const scope="https://example.test/UntrackedNews/";
+  const scope="https://example.test/RIP/";
   const ctx={URL,Request,Response,Headers,fetch:(request)=>network(request),caches:{open:async()=>cache,match:async key=>stored.get(key)},
     self:{registration:{scope},addEventListener:(name,fn)=>{handlers[name]=fn;}}};
   vm.runInNewContext(read("sw.js"),ctx);
@@ -40,22 +40,23 @@ test("service worker does not intercept unrelated projects, publishers, or nonpu
   const w=worker();
   assert.equal(w.request("https://publisher.test/article","navigate"),undefined);
   assert.equal(w.request("https://example.test/OtherApp/","navigate"),undefined);
-  assert.equal(w.request("https://example.test/UntrackedNews/feed.json?private=1"),undefined);
-  assert.equal(w.request("https://example.test/UntrackedNews/feed.json","cors","POST"),undefined);
+  assert.equal(w.request("https://example.test/UntrackedNews/","navigate"),undefined);
+  assert.equal(w.request("https://example.test/RIP/feed.json?private=1"),undefined);
+  assert.equal(w.request("https://example.test/RIP/feed.json","cors","POST"),undefined);
 });
 test("shared snapshots use network first and a cached copy offline",async()=>{
-  const w=worker(),url="https://example.test/UntrackedNews/feed.json";
+  const w=worker(),url="https://example.test/RIP/feed.json";
   const first=await w.request(url);assert.equal(first.headers.get("X-Untracked-Cache-Stored"),"1");assert.equal(await first.text(),"feed");
   w.setNetwork(async()=>{throw new Error("offline");});
   const cached=await w.request(url);assert.equal(cached.headers.get("X-Untracked-Cached"),"1");
   assert.equal(await cached.text(),"feed");
 });
 test("versioned app shell falls back locally for install link navigation",async()=>{
-  const w=worker(),home="https://example.test/UntrackedNews/";
+  const w=worker(),home="https://example.test/RIP/";
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=32","style.css?v=32","install.js?v=32"]){
+  for(const asset of ["app.js?v=33","style.css?v=33","install.js?v=33"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -136,11 +137,11 @@ test("philosophy is a separate locally hosted page linked from Settings and priv
   assert.match(about,/It does not bypass paywalls/);
   assert.match(about,/href="\.\/"/);
   assert.match(sw,/about\.html/);
-  assert.match(sw,/about\.js\?v=32/);
+  assert.match(sw,/about\.js\?v=33/);
   assert.ok(!about.includes('src="https://'));
 });
 test("offline philosophy navigation returns the philosophy page, not the news shell",async()=>{
-  const w=worker(),home="https://example.test/UntrackedNews/";
+  const w=worker(),home="https://example.test/RIP/";
   w.stored.set(home,new Response("news"));
   w.stored.set(home+"about.html",new Response("philosophy"));
   w.setNetwork(async()=>{throw new Error("offline");});
@@ -154,4 +155,13 @@ test("RIP branding is consistent while the installed app identity stays stable",
   assert.match(read("install.js"),/RIP is already installed/);
   assert.match(read("app.js"),/UntrackedNews-settings/);
   assert.match(read("app.js"),/rip-settings\.json/);
+});
+
+test("new repository and project site links use RIP",()=>{
+  for(const p of ["index.html","about.html"]){
+    const html=read(p);
+    assert.ok(html.includes("https://github.com/LexKravitz/RIP"));
+    assert.ok(!html.includes("github.com/LexKravitz/UntrackedNews"));
+  }
+  assert.match(read("sw.js"),/const PREFIX="rip-pwa-"/);
 });

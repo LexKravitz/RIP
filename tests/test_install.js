@@ -56,7 +56,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=51","style.css?v=51","install.js?v=51"]){
+  for(const asset of ["app.js?v=52","style.css?v=52","install.js?v=52"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -236,4 +236,16 @@ test("research gallery is hidden by default and permits local Blob images withou
   assert.ok(app.includes('$("showFigures").addEventListener("click",toggleResearchFigures)'));
   assert.match(app,/URL\.createObjectURL\(new Blob/);
   assert.match(app,/URL\.revokeObjectURL/);
+});
+
+test("desktop header, tabs and reader use the same centered outer width and horizontal gutter",()=>{
+  const css=read("style.css");
+  assert.match(css,/--layout-width:840px;--layout-gutter:24px/);
+  for(const selector of [".top-inner",".tabbar",".reader"]){
+    const rule=css.slice(css.indexOf(selector+"{")).split("}")[0];
+    assert.ok(rule.includes("max-width:var(--layout-width)"),selector);
+    assert.ok(rule.includes("var(--layout-gutter)"),selector);
+  }
+  assert.match(css,/\.topbar:not\(\.philosophy-topbar\)::after\{[^}]*max-width:calc\(var\(--layout-width\) - 2 \* var\(--layout-gutter\)\)/);
+  assert.match(css,/@media\(max-width:680px\)\{\s*\.top-inner\{height:56px;padding:0 15px\}/);
 });

@@ -56,7 +56,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=48","style.css?v=48","install.js?v=48"]){
+  for(const asset of ["app.js?v=49","style.css?v=49","install.js?v=49"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -206,4 +206,11 @@ test("settings consolidates the local-data heading into the subtitle and retains
   const css=read("style.css");
   assert.match(css,/#settingsDialog \.dialog-head\{[^}]*padding-top:9px;padding-bottom:9px/);
   assert.match(css,/\.local-data-summary ul\{[^}]*line-height:1.35/);
+});
+
+test("Research tab has a distinct theme-aware accent whether selected or not",()=>{
+  const css=read("style.css");
+  assert.match(css,/\.nav-item\[data-page="Research"\]\{color:var\(--research-ink\)\}/);
+  assert.match(css,/\.nav-item\[data-page="Research"\]\.active\{[^}]*background:var\(--research-bg\)/);
+  assert.equal((css.match(/--research-ink:#/g)||[]).length,3);
 });

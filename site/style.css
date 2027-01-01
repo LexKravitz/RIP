@@ -3,6 +3,7 @@
   --bg:#000;--surface:#101010;--surface-2:#191919;--ink:#f5f5f5;--muted:#b0b0b0;
   --subtle:#8b8b8b;--line:#262626;--accent:#ededed;--accent-bg:#202020;--danger:#f59b9a;
   --preview-bg:#191222;--preview-line:#392b49;--preview-notice:#281d39;--preview-notice-ink:#eadbf9;
+  --research-ink:#c9b3ff;--research-bg:#281d3c;--research-line:#574178;
   font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
 }
 :root[data-theme="light"]{
@@ -10,6 +11,7 @@
   --bg:#fafbfc;--surface:#fff;--surface-2:#f0f3f5;--ink:#171c23;--muted:#606c79;--subtle:#77818b;
   --line:#e1e5e9;--accent:#207b56;--accent-bg:#e1f1e9;--danger:#af3b3b;
   --preview-bg:#f7f3fa;--preview-line:#e0d5eb;--preview-notice:#eee5f4;--preview-notice-ink:#51376b;
+  --research-ink:#67429b;--research-bg:#eee5fa;--research-line:#c6b1e5;
 }
 @media(prefers-color-scheme:light){
   :root[data-theme="system"]{
@@ -17,6 +19,7 @@
     --bg:#fafbfc;--surface:#fff;--surface-2:#f0f3f5;--ink:#171c23;--muted:#606c79;--subtle:#77818b;
     --line:#e1e5e9;--accent:#207b56;--accent-bg:#e1f1e9;--danger:#af3b3b;
   --preview-bg:#f7f3fa;--preview-line:#e0d5eb;--preview-notice:#eee5f4;--preview-notice-ink:#51376b;
+  --research-ink:#67429b;--research-bg:#eee5fa;--research-line:#c6b1e5;
   }
 }
 *{box-sizing:border-box}
@@ -46,6 +49,12 @@ button:disabled{cursor:wait;opacity:.6}
 .nav-item{flex:none;display:flex;align-items:center;border:1px solid transparent;border-radius:8px;color:var(--muted);touch-action:auto}
 .nav-item:hover{background:var(--surface);color:var(--ink)}
 .nav-item.active{background:var(--accent-bg);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 18%,transparent)}
+/* The dedicated scholarly feed is recognizable even when another tab is active. */
+.nav-item[data-page="Research"]{color:var(--research-ink)}
+.nav-item[data-page="Research"]:hover,.nav-item[data-page="Research"].active{color:var(--research-ink);background:var(--research-bg);border-color:var(--research-line)}
+.nav-item[data-page="Research"] .nav-close{color:var(--research-ink)}
+.nav-item[data-page="Research"] .nav-btn:focus-visible{outline-color:var(--research-ink)}
+
 .nav-btn{flex:none;border:0;border-radius:7px;background:transparent;color:inherit;padding:8px 10px;font-weight:600;white-space:nowrap;font-size:13px;line-height:1.35;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:auto}
 .nav-item:has(.nav-close) .nav-btn{padding-right:2px}
 .nav-close{flex:none;display:grid;place-items:center;width:26px;min-height:33px;padding:0 4px;border:0;border-radius:7px;background:transparent;color:var(--subtle);opacity:.65;font-size:17px;line-height:1}

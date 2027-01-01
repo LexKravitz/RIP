@@ -679,3 +679,32 @@ test("personal RSS refresh fetches the exact feed directly without cookies, refe
   `);
   assert.equal(await result,true);
 });
+
+test("welcome tags create ordinary local named topics, deduplicate comma-separated phrases and retain existing topics",()=>{
+  assert.equal(run(`const original=[{id:"localtopic-existing",name:"Existing",keywords:"existing",enabled:true}];
+    const result=mergeWelcomeTags(original,"Gardening, cycling, local politics, gardening, , CYCLING");
+    result.added===3&&!result.limited&&original.length===1&&result.topics.length===4&&
+      result.topics.slice(1).every(t=>t.enabled&&t.name===t.keywords&&t.id.startsWith("localtopic-"))&&
+      result.topics.map(t=>t.name).join("|")==="Existing|Gardening|cycling|local politics"
+  `,true),true);
+});
+test("welcome tags respect 12-tab limit and can save pending typed tags directly on Start reading",()=>{
+  assert.equal(run(`const bounded=mergeWelcomeTags([],Array.from({length:13},(_,i)=>"Topic "+i).join(","));
+    const nodes={welcomeTagInput:{value:"Robotics, conservation"},welcomeTagStatus:{hidden:true},welcomeTopics:{querySelectorAll:()=>[]},welcomeResearch:{checked:false},welcome:{hidden:false}};
+    globalThis.document={getElementById:id=>nodes[id]};
+    renderWelcomeTags=()=>{};render=()=>{};ensurePageResearch=()=>{};
+    welcomeTags=[];completeWelcome(true);
+    const stored=JSON.parse(localStorage.getItem(KEY));
+    bounded.topics.length===12&&bounded.limited&&stored.onboarded&&nodes.welcome.hidden&&
+      stored.customTopics.map(t=>t.name).join("|")==="Robotics|conservation"&&
+      stored.customTopics.every(t=>navigationPages().includes(t.id))&&
+      stored.customTopics.every(t=>stored.tabOrder.includes(t.id))
+  `,true),true);
+});
+test("skipping welcome does not save unsaved custom tag choices",()=>{
+  assert.equal(run(`globalThis.document={getElementById:()=>({hidden:false})};
+    render=()=>{};ensurePageResearch=()=>{};
+    welcomeTags=mergeWelcomeTags([],"Gardening").topics;completeWelcome(false);
+    const stored=JSON.parse(localStorage.getItem(KEY));stored.onboarded&&stored.customTopics.length===0
+  `,true),true);
+});

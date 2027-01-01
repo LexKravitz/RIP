@@ -56,7 +56,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=38","style.css?v=38","install.js?v=38"]){
+  for(const asset of ["app.js?v=39","style.css?v=39","install.js?v=39"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -168,4 +168,14 @@ test("new repository and project site links use RIP",()=>{
     assert.ok(!html.includes("github.com/LexKravitz/UntrackedNews"));
   }
   assert.match(read("sw.js"),/const PREFIX="rip-pwa-"/);
+});
+
+test("the welcome screen presents custom tags and a precise local-only privacy promise",()=>{
+  const html=read("index.html");
+  const welcome=html.slice(html.indexOf('<section id="welcome"'),html.indexOf("</section>",html.indexOf('<section id="welcome"')));
+  assert.match(welcome,/id="welcomeTagInput"/);
+  assert.match(welcome,/id="welcomeTagAdd"/);
+  assert.match(welcome,/id="welcomeTags"/);
+  assert.match(welcome,/saved only in your browser, never in the cloud/);
+  assert.match(welcome,/No account\. No tracking\. No ghosts\./);
 });

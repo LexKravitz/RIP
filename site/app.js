@@ -1624,6 +1624,39 @@ function readCustomRows(kind){
   }
   return feed?normalizeCustomFeeds(result):normalizeCustomTopics(result);
 }
+// Onboarding tags use the same local custom-topic model as Settings.
+let welcomeTags=[];
+function mergeWelcomeTags(existing,raw){
+  const topics=normalizeCustomTopics(existing),seen=new Set(topics.map(t=>t.name.toLowerCase()));
+  let added=0,limited=false;
+  for(const value of String(raw||"").split(",")){
+    const name=value.trim().slice(0,50),key=name.toLowerCase();
+    if(!name||seen.has(key))continue;
+    if(topics.length>=12){limited=true;break;}
+    topics.push({id:newLocalID("localtopic-"),name,keywords:name,enabled:true});
+    seen.add(key);added++;
+  }
+  return {topics,added,limited};
+}
+function renderWelcomeTags(){
+  const list=$("welcomeTags");list.replaceChildren();
+  for(const tag of welcomeTags){
+    const chip=el("span","welcome-tag"),remove=el("button","tag-remove","×");
+    remove.type="button";remove.setAttribute("aria-label","Remove "+tag.name);
+    remove.addEventListener("click",()=>{welcomeTags=welcomeTags.filter(t=>t.id!==tag.id);$("welcomeTagStatus").hidden=true;renderWelcomeTags();});
+    chip.append(el("span","",tag.name),remove);list.append(chip);
+  }
+}
+function addWelcomeTags(){
+  const input=$("welcomeTagInput"),status=$("welcomeTagStatus");
+  const raw=input.value;
+  if(!raw.trim())return true;
+  const result=mergeWelcomeTags(welcomeTags,raw);
+  welcomeTags=result.topics;input.value="";renderWelcomeTags();
+  status.hidden=!result.limited;
+  status.textContent=result.limited?"You can have up to 12 custom news tabs.":"";
+  return !result.limited;
+}
 function initializeWelcome(){
   const panel=$("welcome");
   panel.hidden=pref.onboarded;
@@ -1634,9 +1667,14 @@ function initializeWelcome(){
     check.type="checkbox";check.checked=pref.weights[name]>0;check.dataset.topic=name;label.append(check,el("span","",DISPLAY[name]||name));controls.append(label);
   }
   $("welcomeResearch").checked=!pref.hiddenTabs.includes("Research");
+  welcomeTags=normalizeCustomTopics(pref.customTopics);
+  $("welcomeTagInput").value="";$("welcomeTagStatus").hidden=true;renderWelcomeTags();
 }
 function completeWelcome(useChoices){
   if(useChoices){
+    if(!addWelcomeTags())return;
+    pref.customTopics=normalizeCustomTopics(welcomeTags);
+    pref.tabOrder=normalizeTabOrder(pref.tabOrder,pref.topicOrder,pref);
     for(const n of $("welcomeTopics").querySelectorAll("input"))pref.weights[n.dataset.topic]=n.checked?4:0;
     pref.hiddenTabs=$("welcomeResearch").checked?pref.hiddenTabs.filter(t=>t!=="Research"):[...new Set([...pref.hiddenTabs,"Research"])];
   }
@@ -1734,6 +1772,8 @@ function openPrivacy(){
 }
 $("refresh").addEventListener("click",refreshCurrentPage);
 $("welcomeStart").addEventListener("click",()=>completeWelcome(true));
+$("welcomeTagAdd").addEventListener("click",()=>{addWelcomeTags();$("welcomeTagInput").focus();});
+$("welcomeTagInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addWelcomeTags();}});
 $("welcomeSkip").addEventListener("click",()=>completeWelcome(false));
 $("addCustomTopic").addEventListener("click",()=>addCustomRow("topic"));
 $("addCustomFeed").addEventListener("click",()=>addCustomRow("feed"));

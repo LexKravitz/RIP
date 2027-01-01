@@ -11,16 +11,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="RIP">
-  <link rel="manifest" href="manifest.webmanifest?v=38">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=38">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=38">
+  <link rel="manifest" href="manifest.webmanifest?v=39">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=39">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=39">
   <title>RIP — Read in Peace</title>
-  <link rel="stylesheet" href="style.css?v=38">
+  <link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
 <header class="topbar">
   <div class="top-inner">
-    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=38" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/RIP" aria-label="RIP version 38 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v38 · GitHub ↗</a></div>
+    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=39" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/RIP" aria-label="RIP version 39 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v39 · GitHub ↗</a></div>
     <div class="top-actions">
       <button class="privacy" id="about" aria-label="About RIP, privacy and sources"><span class="green-dot"></span><span>No tracking</span></button>
       <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
@@ -33,8 +33,16 @@
   <h1 id="pageTitle" class="sr-only">Latest</h1>
   <section id="welcome" class="welcome-panel" aria-labelledby="welcomeTitle" hidden>
     <h2 id="welcomeTitle">Make it your news.</h2>
-    <p>Choose a few topics to get started. No account, no tracking. Change anything in Settings later.</p>
+    <p>Choose a few topics to get started. Change anything in Settings later.</p>
+    <p class="welcome-privacy">Your preferences are saved only in your browser, never in the cloud. <strong>No account. No tracking. No ghosts.</strong></p>
     <div id="welcomeTopics" class="welcome-topics"></div>
+    <div class="welcome-custom">
+      <label for="welcomeTagInput">Custom tags</label>
+      <div class="welcome-tag-entry"><input id="welcomeTagInput" class="field" type="text" autocomplete="off" maxlength="600" placeholder="e.g. gardening, cycling, local politics"><button id="welcomeTagAdd" class="icon-btn welcome-tag-add" type="button">Add</button></div>
+      <p class="hint">Add words or phrases separated by commas. Each becomes its own news tab.</p>
+      <div id="welcomeTags" class="welcome-tags" aria-label="Custom tags"></div>
+      <p id="welcomeTagStatus" class="welcome-tag-status" role="status" hidden></p>
+    </div>
     <label class="utility-tab welcome-research"><input type="checkbox" id="welcomeResearch"><span>Include open-access research papers</span></label>
     <div class="welcome-actions"><button id="welcomeStart" class="primary" type="button">Start reading</button><button id="welcomeSkip" class="text-btn" type="button">Skip for now</button></div>
   </section>
@@ -126,7 +134,7 @@
 </dialog>
 <dialog id="installDialog" class="dialog" aria-labelledby="installTitle">
   <div class="dialog-head">
-    <div class="install-brand"><img src="icons/untracked-192.png?v=38" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
+    <div class="install-brand"><img src="icons/untracked-192.png?v=39" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
     <button id="closeInstall" class="icon-btn" aria-label="Close installation instructions">×</button>
   </div>
   <div class="dialog-scroll">
@@ -154,8 +162,8 @@
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=38"></script>
-<script src="install.js?v=38"></script>
+<script src="app.js?v=39"></script>
+<script src="install.js?v=39"></script>
 </body>
 </html>
 

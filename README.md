@@ -1,12 +1,14 @@
-# Untracked News
+# RIP — Read in Peace
 
-**[Launch Untracked News →](https://lexkravitz.github.io/UntrackedNews/)**
+Formerly Untracked News.
+
+**[Launch RIP →](https://lexkravitz.github.io/UntrackedNews/)**
 
 A free, simple news reader for people who want to read the news without being tracked, nudged by an algorithm, or sent to paywalled articles.
 
 No account. No ads. No personalized news ranking.
 
-[Why Untracked News exists: our philosophy](https://lexkravitz.github.io/UntrackedNews/about.html).
+[Why RIP exists: our philosophy](https://lexkravitz.github.io/UntrackedNews/about.html).
 
 ## How to use it
 

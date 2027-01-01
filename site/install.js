@@ -19,7 +19,7 @@
     button.hidden=alreadyInstalled||accepted||!canPrompt;
     for(const id of ["installFirefox","installAndroid","installApple","installGeneric"])document.getElementById(id).hidden=id!==help;
     instructions.hidden=alreadyInstalled;
-    status.textContent=alreadyInstalled?"Untracked News is already installed on this device.":accepted?"Installation requested. Check your home screen.":canPrompt?"Tap Install shortcut to add Untracked News to your home screen.":firefox?"Firefox requires you to add a home-screen icon from its own menu.":"Your browser requires installation from its own menu.";
+    status.textContent=alreadyInstalled?"RIP is already installed on this device.":accepted?"Installation requested. Check your home screen.":canPrompt?"Tap Install shortcut to add RIP to your home screen.":firefox?"Firefox requires you to add a home-screen icon from its own menu.":"Your browser requires installation from its own menu.";
   }
   function open(){
     // Keep the Settings dialog behind this one so unsaved settings aren't discarded.

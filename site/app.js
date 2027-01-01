@@ -1646,12 +1646,12 @@ function completeWelcome(useChoices){
 function exportPreferences(){
   const payload={format:"UntrackedNews-settings",version:1,preferences:pref};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
-  const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="untracked-news-settings.json";
+  const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="rip-settings.json";
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function parsePreferencesFile(text){
   const payload=JSON.parse(text);
-  if(payload?.format!=="UntrackedNews-settings"||payload.version!==1||!payload.preferences||typeof payload.preferences!=="object"||Array.isArray(payload.preferences))throw Error("Not an Untracked News settings file");
+  if(payload?.format!=="UntrackedNews-settings"||payload.version!==1||!payload.preferences||typeof payload.preferences!=="object"||Array.isArray(payload.preferences))throw Error("Not a RIP settings file");
   const settings=normalizePreferences(payload.preferences);settings.onboarded=true;return settings;
 }
 async function importPreferences(file){
@@ -1663,7 +1663,7 @@ async function importPreferences(file){
     pref=next;clearReadingPosition();pruneLocalFeedCache();updatePreviewPreloadSettings();previewCache.clear();
     page="Latest";limit=24;query="";$("search").value="";researchTheme=pref.researchInterests.length?"My interests":"All papers";researchSort="relevance";
     writePrefs();applyTheme();initializeWelcome();closeAppDialog($("settingsDialog"));render();ensurePageResearch();loadCustomFeeds();jumpToTop();toast("Settings imported locally.");
-  }catch{toast("Could not import this settings file. Choose a valid Untracked News JSON export.");}
+  }catch{toast("Could not import this settings file. Choose a valid RIP JSON export.");}
 }
 function openSettings(){
   pausePreviewPreload();

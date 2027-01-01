@@ -3,7 +3,7 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),fs=requir
 const site=path.join(__dirname,"../site"),read=name=>fs.readFileSync(path.join(site,name),"utf8");
 test("manifest gives a standalone app with local icon files and project-relative scope",()=>{
   const m=JSON.parse(read("manifest.webmanifest"));
-  assert.equal(m.name,"Untracked News");assert.equal(m.short_name,"Untracked News");assert.equal(m.display,"standalone");assert.equal(m.start_url,"./");assert.equal(m.scope,"./");assert.equal(m.id,"./");
+  assert.equal(m.name,"RIP — Read in Peace");assert.equal(m.short_name,"RIP");assert.equal(m.display,"standalone");assert.equal(m.start_url,"./");assert.equal(m.scope,"./");assert.equal(m.id,"./");
   for(const n of [192,512]){
     const icon=m.icons.find(i=>i.sizes===n+"x"+n);
     assert.ok(icon);const png=fs.readFileSync(path.join(site,icon.src));
@@ -55,7 +55,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=31","style.css?v=31","install.js?v=31"]){
+  for(const asset of ["app.js?v=32","style.css?v=32","install.js?v=32"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -136,7 +136,7 @@ test("philosophy is a separate locally hosted page linked from Settings and priv
   assert.match(about,/It does not bypass paywalls/);
   assert.match(about,/href="\.\/"/);
   assert.match(sw,/about\.html/);
-  assert.match(sw,/about\.js\?v=31/);
+  assert.match(sw,/about\.js\?v=32/);
   assert.ok(!about.includes('src="https://'));
 });
 test("offline philosophy navigation returns the philosophy page, not the news shell",async()=>{
@@ -145,4 +145,13 @@ test("offline philosophy navigation returns the philosophy page, not the news sh
   w.stored.set(home+"about.html",new Response("philosophy"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"about.html","navigate")).text(),"philosophy");
+});
+
+test("RIP branding is consistent while the installed app identity stays stable",()=>{
+  assert.match(read("index.html"),/<title>RIP — Read in Peace<\/title>/);
+  assert.match(read("index.html"),/aria-label="RIP home"/);
+  assert.match(read("about.html"),/RIP \(Read in Peace\)/);
+  assert.match(read("install.js"),/RIP is already installed/);
+  assert.match(read("app.js"),/UntrackedNews-settings/);
+  assert.match(read("app.js"),/rip-settings\.json/);
 });

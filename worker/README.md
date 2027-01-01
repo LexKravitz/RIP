@@ -1,6 +1,6 @@
 # Optional text-only previews
 
-The official Untracked News app uses a free Cloudflare Worker to fetch the available article text (up to 120,000 characters and 750 text blocks, or less if the publisher restricts previews) when you tap a headline (or when optional viewport preloading is enabled). No setup is necessary for readers; the steps below are for operating your own preview service. Photo captions, newsletter prompts, and common promotional elements are filtered out. The extraction is best effort: a page may omit some content or use unsupported markup. It will fall back to the existing publisher-provided summary if it cannot retrieve the preview.
+The official RIP app uses a free Cloudflare Worker to fetch the available article text (up to 120,000 characters and 750 text blocks, or less if the publisher restricts previews) when you tap a headline (or when optional viewport preloading is enabled). No setup is necessary for readers; the steps below are for operating your own preview service. Photo captions, newsletter prompts, and common promotional elements are filtered out. The extraction is best effort: a page may omit some content or use unsupported markup. It will fall back to the existing publisher-provided summary if it cannot retrieve the preview.
 
 ## One-time setup (no coding tools required)
 
@@ -10,7 +10,7 @@ The official Untracked News app uses a free Cloudflare Worker to fetch the avail
 4. Open **Edit code**. Replace the example code with the entire contents of [preview.mjs](preview.mjs) (use the Raw button to copy the file), then click **Deploy**.
 5. In the Worker's settings, turn off **Workers Logs**, **invocation logs**, and **traces / observability** if enabled. Do not add paid services.
 6. Copy the Worker's address, for example `https://untracked-preview.YOUR-ACCOUNT.workers.dev`. Opening its root should show a small JSON service/version response.
-7. In [Untracked News](https://lexkravitz.github.io/UntrackedNews/), open **Settings → Text previews → Advanced: preview service**, paste the address, and select Done.
+7. In [RIP](https://lexkravitz.github.io/UntrackedNews/), open **Settings → Text previews → Advanced: preview service**, paste the address, and select Done.
 
 You can now tap headlines. The preview service uses no account, API key, database, paid model, or browser tracking script. It uses Cloudflare's native streaming HTML parser. Free limits can make some pages unavailable; the app will keep working with the RSS excerpt. Do not upgrade to a paid Workers plan solely to enable this feature.
 

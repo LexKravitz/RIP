@@ -6,21 +6,21 @@
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="A personal news reader for public, free-to-read stories. No tracking.">
+  <meta name="description" content="Read in Peace: a personal news reader for public, free-to-read stories. No tracking.">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Untracked News">
-  <link rel="manifest" href="manifest.webmanifest?v=31">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=31">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=31">
-  <title>Untracked News</title>
-  <link rel="stylesheet" href="style.css?v=31">
+  <meta name="apple-mobile-web-app-title" content="RIP">
+  <link rel="manifest" href="manifest.webmanifest?v=32">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=32">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=32">
+  <title>RIP — Read in Peace</title>
+  <link rel="stylesheet" href="style.css?v=32">
 </head>
 <body>
 <header class="topbar">
   <div class="top-inner">
-    <div class="brand-group"><a class="brand" href="./" aria-label="Untracked News home"><img class="mark" src="icons/untracked-192.png?v=31" alt=""><span>Untracked News</span></a><a class="brand-version" href="https://github.com/LexKravitz/UntrackedNews" aria-label="Untracked News version 31 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v31 · GitHub ↗</a></div>
+    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=32" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/UntrackedNews" aria-label="RIP version 32 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v32 · GitHub ↗</a></div>
     <div class="top-actions">
       <button class="privacy" id="about" aria-label="Privacy and sources"><span class="green-dot"></span><span>No tracking</span></button>
       <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
@@ -65,7 +65,7 @@
 <dialog id="settingsDialog" class="dialog">
   <div class="dialog-head"><div><h2>Make it your own</h2><p>Everything here is stored only on this device.</p></div><button id="closeSettings" class="icon-btn" aria-label="Close settings">×</button></div>
   <div class="dialog-scroll">
-    <button id="installApp" class="install-shortcut" type="button"><span class="install-shortcut-icon" aria-hidden="true">↓</span><span><strong>Install shortcut</strong><small>Add Untracked News to your phone's home screen</small></span><span aria-hidden="true" class="shortcut-chevron">›</span></button>
+    <button id="installApp" class="install-shortcut" type="button"><span class="install-shortcut-icon" aria-hidden="true">↓</span><span><strong>Install shortcut</strong><small>Add RIP to your phone's home screen</small></span><span aria-hidden="true" class="shortcut-chevron">›</span></button>
     <h3>News topics</h3><p class="hint" id="newsOrderHint">Choose which topic tabs to show. Drag to reorder. Latest combines your enabled tabs by publication date.</p>
     <div id="weights" class="weights"></div>
     <h3>Custom news tabs</h3>
@@ -108,13 +108,13 @@
 <dialog id="privacyDialog" class="dialog">
   <div class="dialog-head"><div><h2>Private by design</h2><p>The reader, not an ad network.</p></div><button class="icon-btn" id="closePrivacy" aria-label="Close privacy information">×</button></div>
   <div class="dialog-scroll privacy-copy">
-    <p><a class="philosophy-link" href="about.html">Why Untracked News exists — our philosophy ↗</a></p>
+    <p><a class="philosophy-link" href="about.html">Why RIP exists — our philosophy ↗</a></p>
     <h3>No personal feed on a server</h3>
     <p>A scheduled GitHub Action collects public RSS/Atom feeds. Everyone receives the same static list of headlines. Your topic tabs, keywords, saved stories, explicit dismissals and most recent position in each tab stay in local browser storage. The app keeps only your current reading place, not a visit-by-visit history. No third-party scripts, images, ads, analytics, cookies, or click tracking.</p>
     <h3>Personal feeds</h3>
     <p>Optional RSS feeds you add are fetched by your own browser directly from their publishers, without cookies or a referrer. The publisher may see your network address. Feed addresses and cached excerpts stay on this device; they are never sent to the preview Worker or shared collector. Browser access must be permitted by the publisher, and we ask you to choose free-to-read feeds.</p>
     <h3>Free-to-read sources only</h3>
-    <p>Untracked News uses a curated publisher allowlist and excludes obvious subscriber-only items and links to outside domains. The optional text preview retrieves available article text from public pages (or a shorter excerpt when necessary), respecting access restrictions and skipping paywall signals. It never bypasses paywalls. Access policies can change: if a source starts charging, disable it in Settings.</p>
+    <p>RIP uses a curated publisher allowlist and excludes obvious subscriber-only items and links to outside domains. The optional text preview retrieves available article text from public pages (or a shorter excerpt when necessary), respecting access restrictions and skipping paywall signals. It never bypasses paywalls. Access policies can change: if a source starts charging, disable it in Settings.</p>
     <h3>What happens when you open a story?</h3>
     <p>A headline opens a preview. By default, the article URL is sent to a Cloudflare Worker when you open it, so the Worker can retrieve the available article text. If you enable optional preloading, a limited number of visible headline URLs may also be sent before you tap; previews are cached in browser memory, not stored as reading history. Turn off text previews in Settings to use only local RSS excerpts. It does not store article requests or reading histories on the server, send browser cookies to publishers, or load page scripts or images. Cloudflare may still process network metadata. The full-page link goes directly to the publisher without a referrer; publishers and hosting providers may log their own traffic.</p>
     <h3>Research search</h3>
@@ -127,7 +127,7 @@
 </dialog>
 <dialog id="installDialog" class="dialog" aria-labelledby="installTitle">
   <div class="dialog-head">
-    <div class="install-brand"><img src="icons/untracked-192.png?v=31" width="56" height="56" alt=""><div><h2 id="installTitle">Install Untracked News</h2><p>Free · No account</p></div></div>
+    <div class="install-brand"><img src="icons/untracked-192.png?v=32" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
     <button id="closeInstall" class="icon-btn" aria-label="Close installation instructions">×</button>
   </div>
   <div class="dialog-scroll">
@@ -155,8 +155,8 @@
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=31"></script>
-<script src="install.js?v=31"></script>
+<script src="app.js?v=32"></script>
+<script src="install.js?v=32"></script>
 </body>
 </html>
 

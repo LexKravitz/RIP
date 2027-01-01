@@ -55,7 +55,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=28","style.css?v=28","install.js?v=28"]){
+  for(const asset of ["app.js?v=29","style.css?v=29","install.js?v=29"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -125,3 +125,24 @@ test("future browser install API is invoked directly when supported",async()=>{
 });
 
 
+
+
+test("philosophy is a separate locally hosted page linked from Settings and privacy help",()=>{
+  const html=read("index.html"),about=read("about.html"),sw=read("sw.js");
+  assert.equal((html.match(/href="about.html"/g)||[]).length,2);
+  assert.match(about,/News should be for people/);
+  assert.match(about,/Support the people who make the news/);
+  assert.match(about,/Every story links back to its original publisher/);
+  assert.match(about,/It does not bypass paywalls/);
+  assert.match(about,/href="\.\/"/);
+  assert.match(sw,/about\.html/);
+  assert.match(sw,/about\.js\?v=29/);
+  assert.ok(!about.includes('src="https://'));
+});
+test("offline philosophy navigation returns the philosophy page, not the news shell",async()=>{
+  const w=worker(),home="https://example.test/UntrackedNews/";
+  w.stored.set(home,new Response("news"));
+  w.stored.set(home+"about.html",new Response("philosophy"));
+  w.setNetwork(async()=>{throw new Error("offline");});
+  assert.equal(await (await w.request(home+"about.html","navigate")).text(),"philosophy");
+});

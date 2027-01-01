@@ -280,3 +280,20 @@ button:disabled{cursor:wait;opacity:.6}
 .back-to-top{position:fixed;z-index:6;right:max(16px,calc((100vw - 960px)/2));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:46px;height:46px;border-radius:50%;font-size:25px;background:var(--surface-2);box-shadow:0 3px 14px rgba(0,0,0,.3);opacity:.94}
 .back-to-top:hover,.back-to-top:focus-visible{opacity:1;background:var(--surface)}
 @media(max-width:680px){.back-to-top{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
+
+
+/* The philosophy page uses the same quiet palette and typography as the reader. */
+.philosophy-topbar .top-inner{max-width:840px}
+.philosophy-return{color:var(--muted);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+.philosophy-return:hover{color:var(--ink);text-decoration:underline}
+.philosophy{max-width:758px;margin:0 auto;padding:44px 24px 64px}
+.philosophy h1{font-size:clamp(31px,5vw,48px);line-height:1.12;letter-spacing:-1.6px;margin:0 0 18px}
+.philosophy .philosophy-lead{font-size:clamp(18px,2.4vw,21px);line-height:1.55;letter-spacing:-.15px;color:var(--ink);margin:0 0 36px;font-weight:500}
+.philosophy h2{font-size:clamp(21px,3vw,26px);line-height:1.25;letter-spacing:-.45px;margin:32px 0 12px}
+.philosophy p{font-size:17px;line-height:1.7;margin:0 0 17px;color:var(--muted)}
+.philosophy-closing{border-top:1px solid var(--line);padding-top:26px;margin-top:34px}
+.philosophy-closing strong{display:block;font-size:18px;line-height:1.45}
+.philosophy-actions{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin-top:19px;font-size:14px}
+.philosophy-actions .primary{padding:11px 18px;text-decoration:none}
+.philosophy-link{font-weight:650}
+@media(max-width:680px){.philosophy{padding:30px 19px 48px}.philosophy p{font-size:16px;line-height:1.65}.philosophy h2{margin-top:28px}.philosophy-return{font-size:12px;display:inline-flex;align-items:center;min-height:40px}.philosophy-topbar .brand{font-size:17px;letter-spacing:-.6px}}

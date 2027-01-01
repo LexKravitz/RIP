@@ -2,11 +2,11 @@
 // This scope caches public app assets and shared feed snapshots only.
 // Never intercept publisher links or requests outside Untracked News.
 const PREFIX="newsreader-pwa-";
-const SHELL=PREFIX+"shell-v28";
+const SHELL=PREFIX+"shell-v29";
 const FEEDS=PREFIX+"feeds-v1";
 const urlFor=path=>new URL(path,self.registration.scope).href;
-const home=urlFor("./");
-const shellFiles=["./","./style.css?v=28","./app.js?v=28","./install.js?v=28","./manifest.webmanifest?v=28","./icons/untracked-192.png","./icons/untracked-512.png","./icons/untracked-touch.png"].map(urlFor);
+const home=urlFor("./"),about=urlFor("./about.html");
+const shellFiles=["./","./about.html","./about.js?v=29","./style.css?v=29","./app.js?v=29","./install.js?v=29","./manifest.webmanifest?v=29","./icons/untracked-192.png","./icons/untracked-512.png","./icons/untracked-touch.png"].map(urlFor);
 const dataFiles=["./feed.json","./research.json"].map(urlFor);
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(SHELL).then(cache=>cache.addAll(shellFiles.map(url=>new Request(url,{cache:"reload",credentials:"omit"})))));
@@ -36,8 +36,9 @@ async function publicSnapshot(request){
   }catch(error){const fallback=await cache.match(request.url);if(fallback)return markedSnapshot(fallback);throw error;}
 }
 async function navigation(request){
-  try{const response=await fetch(request);if(response.ok)return response;return (await caches.match(home,{cacheName:SHELL}))||response;}
-  catch(error){const fallback=await caches.match(home,{cacheName:SHELL});if(fallback)return fallback;throw error;}
+  const fallbackURL=new URL(request.url).pathname===new URL(about).pathname?about:home;
+  try{const response=await fetch(request);if(response.ok)return response;return (await caches.match(fallbackURL,{cacheName:SHELL}))||response;}
+  catch(error){const fallback=await caches.match(fallbackURL,{cacheName:SHELL});if(fallback)return fallback;throw error;}
 }
 async function staticAsset(request){
   // Versioned assets never mix with older HTML. Unversioned assets are shared
@@ -50,7 +51,7 @@ self.addEventListener("fetch",event=>{
   if(request.method!=="GET")return;
   const url=new URL(request.url);
   if(url.origin!==new URL(home).origin)return;
-  if(request.mode==="navigate"&&(url.pathname===new URL(home).pathname||url.pathname===new URL("index.html",home).pathname)){
+  if(request.mode==="navigate"&&(url.pathname===new URL(home).pathname||url.pathname===new URL("index.html",home).pathname||url.pathname===new URL(about).pathname)){
     event.respondWith(navigation(request));return;
   }
   if(dataFiles.includes(request.url)){event.respondWith(publicSnapshot(request));return;}

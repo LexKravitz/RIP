@@ -6,6 +6,8 @@ A free, simple news reader for people who want to read the news without being tr
 
 No account. No ads. No personalized news ranking.
 
+[Why Untracked News exists: our philosophy](https://lexkravitz.github.io/UntrackedNews/about.html).
+
 ## How to use it
 
 - Open **Latest** for a single timeline of news from your enabled topics and My keywords tab, plus papers matching your research interests when Research is enabled. Everything is sorted by publication date, newest first, with duplicates removed. News opens from the last cached snapshot while refreshing in the background. Saved is a separate reading list.
@@ -21,9 +23,9 @@ Open the app in your usual browser, go to Settings, and select **Install shortcu
 
 ## How private is it?
 
-Your settings, keyword searches, saved stories, and dismissals stay on your device. Everyone gets the same public list of headlines. There are no analytics scripts, tracking cookies, remotely loaded ads, or personalized recommendations.
+Your settings, keyword searches, saved stories, dismissals, and last reading position in each tab stay on your device. Everyone gets the same public list of headlines. There are no analytics scripts, tracking cookies, remotely loaded ads, or personalized recommendations.
 
-By default, the text-preview service sends the selected article URL to a Cloudflare Worker only when you open a preview. Optionally enable **Preload visible headlines** in Settings to fetch up to 30 visible headlines per day on this browser ahead of time and keep the results briefly in browser memory. A count and UTC date are stored on this browser to limit speculative requests, without storing any article URLs in that count. This sends those article URLs before you tap; disable preloading to return to click-only requests. Text previews are enabled by default, but preloading is off by default. Disable text previews in Settings to use only local RSS excerpts. It does not keep a reading history or send your browser cookies to the publisher. Cloudflare and other hosting infrastructure may still process network metadata. The original publisher's privacy policies apply when you visit its page.
+By default, the text-preview service sends the selected article URL to a Cloudflare Worker only when you open a preview. Optionally enable **Preload visible headlines** in Settings to fetch up to 30 visible headlines per day on this browser ahead of time and keep the results briefly in browser memory. A count and UTC date are stored on this browser to limit speculative requests, without storing any article URLs in that count. This sends those article URLs before you tap; disable preloading to return to click-only requests. Text previews are enabled by default, but preloading is off by default. Disable text previews in Settings to use only local RSS excerpts. It does not keep a chronological reading history or send your browser cookies to the publisher. Cloudflare and other hosting infrastructure may still process network metadata. The original publisher's privacy policies apply when you visit its page.
 
 The app collects headlines from a curated list of generally free-to-read publishers. It does not bypass paywalls. If a preview isn't available, you'll see the publisher-provided excerpt and can decide whether to open the original. Research uses a limited, regularly refreshed open-access index, not the entire scholarly literature.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a bounded, open-access scholarly index from Europe PMC.
+"""Build a bounded scholarly index of open-access papers and public abstracts from Europe PMC.
 
 Requests are fixed collection queries made by the scheduled job. The user's
 search, theme selections, and reading decisions never leave the browser.
@@ -26,12 +26,13 @@ THEME_PATTERNS={
   "Feeding & obesity":r"\b(feeding|obesity|obese|food intake|food reward|appetite|high[- ]fat diet|overeating|overweight|adiposity|satiety|hunger)\b",
   "Mouse studies":r"\b(mouse|mice|murine)\b",
 }
-MAX_PAPERS=2500
-INDEX_VERSION=2
+MAX_PAPERS=3500
+INDEX_VERSION=3
 STOP=set("the and a an for in to from with of or as are is was were be by at on this that these those it its their they we our has have had using used use results showed shown study studies present however may can which between both than more such not also during after before data found".split())
 def terms(text):
     # Alphabetical distinct terms retain search coverage without mirroring
-    # entire copyrighted abstracts. Metadata and a short excerpt are displayed.
+    # entire abstracts for open-access records. Non-OA records also carry their
+    # publicly supplied bibliographic abstract for the abstract-only reader.
     return sorted({t for t in re.findall(r"[\w]+(?:[-'][\w]+)*",text.casefold()) if len(t)>1 and t not in STOP})[:320]
 
 def queries(now):
@@ -40,7 +41,7 @@ def queries(now):
     recent=f"FIRST_PDATE:[{start} TO {end}]"
     base="OPEN_ACCESS:Y AND IN_EPMC:Y"
     combo=f"({DOP} OR {BG}) AND {FOOD} AND {MICE}"
-    return [
+    open_queries=[
       ("neural-dopamine",f"{DOP} AND {BG} AND {MICE} AND {recent} AND {base}","FIRST_PDATE_D desc",230),
       ("basal-ganglia",f"{BG} AND {MICE} AND {recent} AND {base}","FIRST_PDATE_D desc",230),
       ("feeding-obesity",f"{FOOD} AND {NEURAL} AND {MICE} AND {recent} AND {base}","FIRST_PDATE_D desc",260),
@@ -59,28 +60,42 @@ def queries(now):
           ("physics-earth-science","physics OR geophysics OR astronomy OR planetary science"),
         ]],
     ]
+    # Reserve the existing open-access coverage; supplement it with public
+    # PubMed abstracts instead of making the two access classes compete.
+    return open_queries+[(name+"-abstracts",expression.replace(base,"OPEN_ACCESS:N AND SRC:MED"),sort,min(limit,85))
+                         for name,expression,sort,limit in open_queries]
 
 def parse_record(record):
-    # Only a direct open-access PMC full-text copy is accepted.
     pmcid=str(record.get("pmcid") or "").upper()
-    if record.get("isOpenAccess")!="Y" or record.get("inEPMC")!="Y" or not re.fullmatch(r"PMC\d+",pmcid):
+    pmcid=pmcid if re.fullmatch(r"PMC[1-9]\d*",pmcid) else ""
+    pmid=str(record.get("pmid") or (record.get("id") if record.get("source")=="MED" else "") or "")
+    pmid=pmid if re.fullmatch(r"[1-9]\d*",pmid) else ""
+    open_access=record.get("isOpenAccess")=="Y" and record.get("inEPMC")=="Y" and bool(pmcid)
+    # The second collection contains only explicitly non-open-access MED records.
+    # Do not infer subscription access from missing or malformed OA metadata.
+    if not open_access and (record.get("isOpenAccess")!="N" or record.get("source")!="MED" or not pmid):
         return None
     title=plain(record.get("title",""))
     if len(title)<6: return None
     abs_text=plain(record.get("abstractText",""))
+    if not open_access and not abs_text: return None
     authors=plain(record.get("authorString",""))
     journal=plain((record.get("journalInfo") or {}).get("journal",{}).get("title") or record.get("journalTitle") or "Europe PMC")
     date=str(record.get("firstPublicationDate") or record.get("pubYear") or "")
     if not re.fullmatch(r"\d{4}(?:-\d{2}-\d{2})?",str(date or "")): return None
     if len(date)==4: date+="-01-01"
     doi=str(record.get("doi") or "")[:200]
+    if not re.fullmatch(r"10\.\d{4,9}/[A-Za-z0-9._;()/:-]+",doi): doi=""
     text=title+" "+abs_text
     themes=[theme for theme,pattern in THEME_PATTERNS.items() if re.search(pattern,text,re.I)]
     # Search accepts English title/author/journal words and unordered abstract terms.
     count=record.get("citedByCount")
-    return {"id":"paper-"+pmcid.lower(),"pmcid":pmcid,"title":title[:450],
+    paper_id="paper-"+(pmcid.lower() if pmcid else "pmid"+pmid)
+    url=f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/" if open_access else (f"https://doi.org/{doi}" if doi else f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/")
+    return {"id":paper_id,"pmcid":pmcid,"pmid":pmid,"openAccess":open_access,"title":title[:450],
         "authors":authors[:500],"journal":journal[:160],"publishedAt":date,
-        "doi":doi,"url":f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/",
+        "doi":doi,"url":url,
+        **({"abstract":abs_text[:16000],"abstractTruncated":len(abs_text)>16000} if not open_access else {}),
         "summary":excerpt(abs_text,280),"terms":terms(text+" "+authors+" "+journal),
         "themes":themes,"citedBy":count if isinstance(count,int) and count>=0 else None,
         "publicationTypes":(record.get("pubTypeList") or {}).get("pubType",[])[:8]}
@@ -104,9 +119,9 @@ def collect(query):
         next_cursor=payload.get("nextCursorMark")
         if not next_cursor or next_cursor==cursor or len(records)<params["pageSize"]: break
         cursor=next_cursor
-        # Hard bound per query, even if many returned results have no full-text copy.
-        if len(papers)==0 or len(papers)>=limit:break
-    print(f"{name}: {len(papers)} accessible papers ({hit_count} matching records)",flush=True)
+        # Hard bound per query, even if many returned records have no usable abstract.
+        if len(papers)>=limit:break
+    print(f"{name}: {len(papers)} papers ({hit_count} matching records)",flush=True)
     return name,papers
 
 def main():
@@ -130,17 +145,27 @@ def main():
             name=futures[future]
             try:
                 key,result=future.result();status[key]={"status":"ok","count":len(result)}
-                for p in result:papers[p["id"]]=p
+                for p in result:
+                    if p["id"] not in papers or p["openAccess"]:papers[p["id"]]=p
             except Exception as exc:
                 status[name]={"status":"unavailable","count":0}
                 print(f"{name}: failed ({type(exc).__name__}: {str(exc)[:120]})",file=sys.stderr)
     ok=sum(s["status"]=="ok" for s in status.values())
     if ok<len(status):
         for p in prior.get("papers",[]):
-            if p.get("id") and p.get("pmcid") and p["id"] not in papers:papers[p["id"]]=p
+            if p.get("id") and (p.get("pmcid") or p.get("pmid")) and p["id"] not in papers:papers[p["id"]]=p
+    by_pmid={};unique={}
+    # Keep the open-access copy when Europe PMC returns more than one record
+    # for a PMID, while retaining legacy PMC identities for saved papers.
+    for p in sorted(papers.values(),key=lambda p:bool(p.get("openAccess",p.get("pmcid"))),reverse=True):
+        pmid=p.get("pmid")
+        if pmid and pmid in by_pmid:continue
+        if pmid:by_pmid[pmid]=p["id"]
+        unique[p["id"]]=p
     snapshot={"schemaVersion":1,"indexVersion":INDEX_VERSION,"generatedAt":iso(now) if ok else prior.get("generatedAt"),
-      "queryStatus":status,"papers":sorted(papers.values(),key=lambda p:p["publishedAt"],reverse=True)[:MAX_PAPERS]}
+      "queryStatus":status,"papers":sorted(unique.values(),key=lambda p:p["publishedAt"],reverse=True)[:MAX_PAPERS]}
     for path in (args.output,args.cache):
         path.parent.mkdir(parents=True,exist_ok=True);temp=path.with_suffix(".tmp");temp.write_text(json.dumps(snapshot,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8");temp.replace(path)
-    print(f"{len(snapshot['papers'])} distinct open-access papers indexed; {ok}/{len(status)} collections succeeded.")
+    oa=sum(p.get('openAccess',bool(p.get('pmcid'))) for p in snapshot['papers'])
+    print(f"{len(snapshot['papers'])} distinct papers indexed ({oa} open access; {len(snapshot['papers'])-oa} abstract only); {ok}/{len(status)} collections succeeded.")
 if __name__=="__main__": main()

@@ -11,16 +11,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="RIP">
-  <link rel="manifest" href="manifest.webmanifest?v=52">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=52">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=52">
+  <link rel="manifest" href="manifest.webmanifest?v=53">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=53">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=53">
   <title>RIP</title>
-  <link rel="stylesheet" href="style.css?v=52">
+  <link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
 <header class="topbar">
   <div class="top-inner">
-    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=52" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/RIP" aria-label="RIP version 52 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v52 · GitHub ↗</a></div>
+    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=53" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/RIP" aria-label="RIP version 53 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v53 · GitHub ↗</a></div>
     <div class="top-actions">
       <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
       <button class="icon-btn" id="settings" aria-label="Settings" title="Settings">⚙</button>
@@ -41,7 +41,7 @@
       <p class="hint">Add whatever tags or ideas you like. RIP will look for matching stories in its news index and make a tab for each. Separate ideas with commas.</p>
       <div id="welcomeTags" class="welcome-tags" aria-label="Custom tags"></div>
     </div>
-    <label class="utility-tab welcome-research"><input type="checkbox" id="welcomeResearch" aria-controls="welcomeResearchTopics"><span>Include open-access research papers</span></label>
+    <label class="utility-tab welcome-research"><input type="checkbox" id="welcomeResearch" aria-controls="welcomeResearchTopics"><span>Include research papers (open access and abstracts)</span></label>
     <div id="welcomeResearchTopics" class="welcome-research-topics" hidden>
       <label for="welcomeResearchInput">What research topics are you interested in?</label>
       <div class="welcome-tag-entry"><input id="welcomeResearchInput" class="field" type="text" autocomplete="off" placeholder="e.g. climate change, dopamine, robotics"><button id="welcomeResearchAdd" class="icon-btn welcome-tag-add" type="button">Add</button></div>
@@ -104,7 +104,7 @@
     <div id="settingsResearchTags" class="welcome-tags" aria-label="Research topics"></div>
     <details class="preview-setup"><summary>Advanced: edit topic names and keywords</summary><p class="hint">Add synonyms separated by commas. Intersection matches every topic.</p><div id="researchInterests" class="interest-list"></div></details>
     <div class="interest-actions"><button id="starterInterests" class="text-btn" type="button">Neuroscience example</button><button id="clearInterests" class="text-btn" type="button">Clear topics</button></div>
-    <p class="hint">Search and matching stay on this device. The shared open-access index covers a limited selection of fields, not all published research.</p>
+    <p class="hint">Search and matching stay on this device. The shared research index covers a limited selection of fields. Non-open-access papers include only their public abstracts and original links.</p>
     <h3>Publishers</h3><p class="hint">Only allowlisted free-to-read sources are collected. Turn off any publisher you don't want to see.</p>
     <div id="sources" class="sources"></div>
     <h3>Personal RSS feeds</h3>
@@ -139,14 +139,14 @@
     <p>When you open a headline, its URL is sent to a Cloudflare Worker to fetch available text. If you turn on preloading, some visible URLs are sent before you tap. Previews are kept in memory; RIP does not log article requests or send your cookies. Show figures on a research paper sends its PMC identifier to the Worker, which fetches reusable licensed figures from the NLM archive only on request. Figures are released when you close the reader. You can turn previews off in Settings.</p>
     <p>RIP does not bypass paywalls. Every story links back to its original publisher without a referrer. Journalism costs money, so if you like a source, consider supporting it directly. Publishers and hosting providers may log their own traffic, including IP addresses.</p>
     <h3>Research</h3>
-    <p>Research searches a shared index of open-access papers from Europe PMC. Your searches and interests stay on your device. The index is not exhaustive.</p>
+    <p>Research searches a shared index of papers from Europe PMC, including open-access papers and public abstracts for non-open-access papers. RIP never requests the full text or figures of non-open-access papers. Your searches and interests stay on your device. The index is not exhaustive.</p>
     <h3>Feed status</h3><div id="statusList" class="sources"></div>
     <p><a href="https://github.com/LexKravitz/RIP" target="_blank" rel="noopener noreferrer">View the open-source code ↗</a></p>
   </div>
 </dialog>
 <dialog id="installDialog" class="dialog" aria-labelledby="installTitle">
   <div class="dialog-head">
-    <div class="install-brand"><img src="icons/untracked-192.png?v=52" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
+    <div class="install-brand"><img src="icons/untracked-192.png?v=53" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
     <button id="closeInstall" class="icon-btn" aria-label="Close installation instructions">×</button>
   </div>
   <div class="dialog-scroll">
@@ -174,8 +174,8 @@
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=52"></script>
-<script src="install.js?v=52"></script>
+<script src="app.js?v=53"></script>
+<script src="install.js?v=53"></script>
 </body>
 </html>
 

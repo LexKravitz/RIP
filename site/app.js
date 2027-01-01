@@ -149,14 +149,24 @@ function cleanLink(raw){
     return u.href;
   } catch {return null;}
 }
+function isResearchPaper(a){return !!a&&(a.feedId==="research"||/^paper-(?:pmc|pmid)\d+$/.test(a.id||""));}
+function paperIsOpenAccess(a){
+  // Older saved papers and cached indexes were exclusively open-access PMC copies.
+  return isResearchPaper(a)&&a.openAccess!==false&&/^paper-pmc\d+$/.test(a.id||"");
+}
+function paperAccessBadge(a){return el("span",paperIsOpenAccess(a)?"topic":"topic abstract-only",paperIsOpenAccess(a)?"Open access":"Not open access");}
 function normalizeArticle(a){
   if(!a || typeof a.id!=="string" || !/^[A-Za-z0-9_-]{1,80}$/.test(a.id) || typeof a.title!=="string" || typeof a.source!=="string") return null;
   const url=cleanLink(a.url); if(!url || !Number.isFinite(Date.parse(a.publishedAt))) return null;
+  if(isResearchPaper(a)){
+    const p=normalizePaper({...a,journal:a.source,pmcid:a.pmcid||(/^paper-pmc\d+$/.test(a.id)?a.id.slice(6).toUpperCase():"")});
+    return p?asBookmark(p):null;
+  }
   return {id:a.id,title:a.title.slice(0,240),source:a.source.slice(0,100),summary:typeof a.summary==="string"?a.summary.slice(0,300):"",url,publishedAt:a.publishedAt,topics:Array.isArray(a.topics)?a.topics.filter(t=>TOPICS.includes(t)):[],searchTags:Array.isArray(a.searchTags)?a.searchTags.filter(t=>typeof t==="string").slice(0,40).map(t=>t.slice(0,120)):[],excerptOnly:a.excerptOnly===true,feedId:typeof a.feedId==="string"?a.feedId:"",localFeed:typeof a.feedId==="string"&&a.feedId.startsWith("localfeed-")};
 }
+const RESEARCH_THEMES=["All papers","Intersection","Dopamine","Basal ganglia","Feeding & obesity","Mouse studies"];
 let pref=readPrefs(), page="Latest", query="", limit=24, resettingLocalData=false;
 let data={articles:[],sources:[],feeds:{},generatedAt:null}, loading=true, error="", toastTimer;
-const RESEARCH_THEMES=["All papers","Intersection","Dopamine","Basal ganglia","Feeding & obesity","Mouse studies"];
 let research={papers:[],generatedAt:null}, researchLoading=false, researchLoaded=false, researchFromCache=false, researchError="", researchTheme=pref.researchInterests.length?"My interests":"All papers",researchSort="relevance";
 function writePrefs(){
   if(resettingLocalData)return false;
@@ -699,6 +709,7 @@ function canPreloadPreviews(){
 }
 function sharedPreviewAllowed(article){
   if(!article||!article.url||article.localFeed||article.feedId?.startsWith("localfeed-"))return false;
+  if(isResearchPaper(article)&&!paperIsOpenAccess(article))return false;
   // A saved item may contain an old excerpt-only flag. The latest public
   // source configuration is authoritative; no remote lookup of preferences.
   const source=data.sources.find(s=>s.id===article.feedId);
@@ -790,7 +801,7 @@ const FIGURE_PAYLOAD_MAX=8*1024*1024+250004,FIGURE_MANIFEST_MAX=250000,FIGURE_ON
 const FIGURE_MIME=new Set(["image/jpeg","image/png","image/webp"]);
 let figurePaper=null,figureRequest=null,figureLoaded=false,figureURLs=[];
 function researchFigureID(a){
-  if(!a||!(a.pmcid||a.feedId==="research"||/^paper-pmc\d+$/.test(a.id||"")))return null;
+  if(!paperIsOpenAccess(a))return null;
   try{
     const u=new URL(a.url),match=u.pathname.match(/^\/articles\/(PMC[1-9]\d{0,10})\/?$/);
     if(u.origin!=="https://pmc.ncbi.nlm.nih.gov"||u.username||u.password||!match||a.pmcid&&a.pmcid!==match[1])return null;
@@ -937,13 +948,16 @@ async function openPreview(a){
   $("previewSource").textContent=[a.source||a.journal, a.publishedAt?new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric"}).format(new Date(a.publishedAt)):""].filter(Boolean).join(" · ");
   $("previewAuthor").textContent=a.authors||"";
   $("previewFull").href=a.url;
+  const abstractOnly=isResearchPaper(a)&&!paperIsOpenAccess(a);
+  $("previewFull").textContent=abstractOnly?"Open original paper ↗":"Open full page ↗";
   resetPreviewCopy();
   const summary=typeof a.summary==="string"?a.summary.trim():"";
-  previewParagraphs(body,[summary||"No publisher-provided excerpt is available."]);
+  const abstract=abstractOnly&&typeof a.abstract==="string"?a.abstract.trim():"";
+  previewParagraphs(body,[abstractOnly?(abstract||summary||"No public abstract is available."):(summary||"No publisher-provided excerpt is available.")]);
   const useWorker=pref.previewEnabled&&pref.previewWorker&&sharedPreviewAllowed(a);
   prepareFigurePreview(a,useWorker);
   status.className="preview-status";
-  status.textContent=useWorker?"Loading text preview…":summary?"Publisher-provided excerpt":"No text preview available";
+  status.textContent=abstractOnly?(abstract?(a.abstractTruncated?"Not open access · Abstract (truncated)":"Not open access · Abstract only"):(summary?"Not open access · Abstract excerpt":"Not open access · Abstract unavailable")):useWorker?"Loading text preview…":summary?"Publisher-provided excerpt":"No text preview available";
   if(!dialog.open)showAppDialog(dialog);
   // A closed dialog is not laid out, so reset scroll after opening it.
   $("previewScroll").scrollTop=0;
@@ -1059,11 +1073,12 @@ function story(group,index){
   const card=el("article", "story");
   const meta=el("div","meta");meta.append(el("span","source",a.source),el("span","dot","·"),el("time","",relativeDate(a.publishedAt)));
   meta.querySelector("time").dateTime=a.publishedAt;
-  for(const t of a.topics.slice(0,3))meta.append(el("span","topic",DISPLAY[t]||t));
+  if(isResearchPaper(a))meta.append(paperAccessBadge(a));
+  else for(const t of a.topics.slice(0,3))meta.append(el("span","topic",DISPLAY[t]||t));
   card.append(meta);
   const h=el("h2");h.append(previewLink(a,a.title,"headline"));card.append(h);
   if(a.summary)card.append(el("p","summary",a.summary));
-  const footer=el("div","story-bottom");footer.append(link(a,"Read article ↗","read-link"));
+  const footer=el("div","story-bottom");footer.append(link(a,isResearchPaper(a)?"Open original paper ↗":"Read article ↗","read-link"));
   const actions=el("div","story-actions");
   const saved=!!pref.saved[a.id];
   actions.append(action(saved?"Saved":"Save",saved?"★":"☆",()=>bookmark(a),saved));
@@ -1364,8 +1379,15 @@ function wireNavigationReordering(nav){
   });
 }
 function normalizePaper(p){
-  if(!p||typeof p.id!=="string"||!/^paper-pmc\d+$/.test(p.id)||typeof p.title!=="string"||!/^PMC\d+$/.test(p.pmcid)||!Number.isFinite(Date.parse(p.publishedAt)))return null;
-  return {id:p.id,pmcid:p.pmcid,title:p.title.slice(0,450),authors:String(p.authors||"").slice(0,500),journal:String(p.journal||"Europe PMC").slice(0,160),publishedAt:p.publishedAt,url:"https://pmc.ncbi.nlm.nih.gov/articles/"+p.pmcid+"/",summary:String(p.summary||"").slice(0,350),themes:Array.isArray(p.themes)?p.themes.filter(t=>RESEARCH_THEMES.includes(t)&&t!=="All papers"&&t!=="Intersection"):[],terms:Array.isArray(p.terms)?p.terms.filter(t=>typeof t==="string").slice(0,320):[],citedBy:Number.isFinite(p.citedBy)&&p.citedBy>=0?p.citedBy:null};
+  if(!p||typeof p.id!=="string"||typeof p.title!=="string"||!Number.isFinite(Date.parse(p.publishedAt)))return null;
+  const pmcid=/^PMC[1-9]\d*$/.test(p.pmcid||"")?p.pmcid:"",pmid=/^[1-9]\d*$/.test(p.pmid||"")?String(p.pmid):"";
+  if(p.id!==(pmcid?"paper-"+pmcid.toLowerCase():pmid?"paper-pmid"+pmid:""))return null;
+  const openAccess=paperIsOpenAccess(p);
+  if(!openAccess&&(p.openAccess!==false||!pmid))return null;
+  const doi=typeof p.doi==="string"&&p.doi.length<=200&&/^10\.\d{4,9}\/[A-Za-z0-9._;()/:-]+$/.test(p.doi)?p.doi:"";
+  const url=openAccess?"https://pmc.ncbi.nlm.nih.gov/articles/"+pmcid+"/":doi?"https://doi.org/"+doi:"https://pubmed.ncbi.nlm.nih.gov/"+pmid+"/";
+  const abstract=typeof p.abstract==="string"?p.abstract.slice(0,16000):"";
+  return {id:p.id,pmcid,pmid,doi,openAccess,title:p.title.slice(0,450),authors:String(p.authors||"").slice(0,500),journal:String(p.journal||"Europe PMC").slice(0,160),publishedAt:p.publishedAt,url,summary:String(p.summary||"").slice(0,350),abstract:openAccess?"":abstract,abstractTruncated:!openAccess&&(p.abstractTruncated===true||String(p.abstract||"").length>16000),themes:Array.isArray(p.themes)?p.themes.filter(t=>RESEARCH_THEMES.includes(t)&&t!=="All papers"&&t!=="Intersection"):[],terms:Array.isArray(p.terms)?p.terms.filter(t=>typeof t==="string").slice(0,320):[],citedBy:Number.isFinite(p.citedBy)&&p.citedBy>=0?p.citedBy:null};
 }
 function paperTokens(s){return s.toLowerCase().match(/[\p{L}\p{N}]+(?:[-'][\p{L}\p{N}]+)*/gu)||[];}
 const paperWordCache=new WeakMap();
@@ -1373,7 +1395,7 @@ function paperMatchesTokens(p,tokens){
   if(!tokens.length)return true;
   let words=paperWordCache.get(p);
   if(!words){
-    const exact=new Set([...paperTokens(p.title+" "+p.authors+" "+p.journal+" "+p.summary),...p.terms]);
+    const exact=new Set([...paperTokens(p.title+" "+p.authors+" "+p.journal+" "+p.summary+" "+(p.abstract||"")),...p.terms]);
     words={exact,sorted:null};paperWordCache.set(p,words);
   }
   return tokens.every(t=>{
@@ -1458,11 +1480,11 @@ function latestItems(){
   return result;
 }
 function asBookmark(p){
-  return {id:p.id,title:p.title.slice(0,240),source:p.journal.slice(0,100),summary:p.authors? p.authors.slice(0,280):p.summary,url:p.url,publishedAt:p.publishedAt,topics:["Science","Neuroscience"],feedId:"research"};
+  return {id:p.id,title:p.title.slice(0,240),source:p.journal.slice(0,100),authors:p.authors||"",summary:p.summary,abstract:p.abstract||"",abstractTruncated:p.abstractTruncated===true,pmcid:p.pmcid,pmid:p.pmid,doi:p.doi,openAccess:paperIsOpenAccess(p),url:p.url,publishedAt:p.publishedAt,topics:["Science","Neuroscience"],feedId:"research"};
 }
 function paperCard(p){
   const card=el("article","story paper"),meta=el("div","meta");
-  meta.append(el("span","source",p.journal),el("span","dot","·"),el("time","",paperDateFormat.format(new Date(p.publishedAt))),el("span","topic","Open access"));
+  meta.append(el("span","source",p.journal),el("span","dot","·"),el("time","",paperDateFormat.format(new Date(p.publishedAt))),paperAccessBadge(p));
   meta.querySelector("time").dateTime=p.publishedAt;
   if(p.citedBy!==null)meta.append(el("span","dot","·"),el("span","",p.citedBy+" citations"));
   card.append(meta);
@@ -1472,7 +1494,7 @@ function paperCard(p){
   const themes=el("div","paper-themes");
   for(const t of matchedInterests(p))themes.append(el("span","theme-tag",t.name));
   if(themes.children.length)card.append(themes);
-  const footer=el("div","story-bottom");footer.append(link(p,"Read full paper ↗","read-link"));
+  const footer=el("div","story-bottom");footer.append(link(p,paperIsOpenAccess(p)?"Read full paper ↗":"Open original paper ↗","read-link"));
   const actions=el("div","story-actions"),saved=!!pref.saved[p.id];
   actions.append(action(saved?"Saved":"Save",saved?"★":"☆",()=>bookmark(asBookmark(p)),saved));
   actions.append(dismissButton(p));footer.append(actions);card.append(footer);wireSwipeDismiss(card,()=>hide(p));return card;
@@ -1482,7 +1504,7 @@ function paperCard(p){
 // coverage details); refreshing or appending items doesn't recreate them.
 const feedRowMeta=new WeakMap();
 function articleSignature(a){
-  return [a.id,a.url,a.title,a.source,a.publishedAt,a.summary,a.topics,a.feedId,a.pmcid,a.journal,a.authors,a.citedBy];
+  return [a.id,a.url,a.title,a.source,a.publishedAt,a.summary,a.topics,a.feedId,a.pmcid,a.journal,a.authors,a.citedBy,a.openAccess,a.abstract,a.abstractTruncated];
 }
 function feedRowSignature(row){
   if(row.kind==="paper")return JSON.stringify([articleSignature(row.article),matchedInterests(row.article).map(t=>t.name)]);
@@ -1566,11 +1588,11 @@ function renderResearch(){
   $("researchSort").value=researchSort;
   const results=paperResults(),feed=$("feed");
   const counts=results.length+" papers · "+research.papers.length+" indexed · Updated "+relativeDate(research.generatedAt);
-  $("feedStatus").textContent=researchLoaded?counts+(researchLoading?" · Refreshing…":researchError?" · Refresh unavailable; showing saved index":researchFromCache?" · Cached":""):researchLoading?"Loading open-access literature…":researchError||"Research index not loaded";
+  $("feedStatus").textContent=researchLoaded?counts+(researchLoading?" · Refreshing…":researchError?" · Refresh unavailable; showing saved index":researchFromCache?" · Cached":""):researchLoading?"Loading research papers…":researchError||"Research index not loaded";
   $("researchRefresh").disabled=researchLoading;
   $("researchRefresh").classList.toggle("is-refreshing",researchLoading);
   $("researchRefresh").setAttribute("aria-busy",String(researchLoading));
-  const msg=researchLoading?["Loading research papers…","The scholarly index is downloaded from this site."]:!research.papers.length?["Research index not available yet","The next collection will populate open-access papers."]:["No matching papers","Try broader keywords, edit your research interests in Settings, or select All papers."];
+  const msg=researchLoading?["Loading research papers…","The scholarly index is downloaded from this site."]:!research.papers.length?["Research index not available yet","The next collection will populate papers and abstracts."]:["No matching papers","Try broader keywords, edit your research interests in Settings, or select All papers."];
   reconcileFeed(feed,results.slice(0,limit).map(article=>({kind:"paper",article})),msg);
   $("more").hidden=results.length<=limit;$("more").textContent="Load more papers";
 }
@@ -1598,10 +1620,10 @@ async function loadResearch(force=false){
   researchLoading=true;researchError="";render();let cacheWrite;
   try{
     // Cache-first on the initial visit, including across browser sessions.
-    // Only the explicit update button requests a newer shared snapshot.
+    // Use the cached index until explicit refresh, except for a schema upgrade.
     if(!force){
       const local=await readResearchCache();
-      if(local?.papers.length){research=local;researchLoaded=true;researchFromCache=true;return;}
+      if(local?.papers.length){research=local;researchLoaded=true;researchFromCache=true;if(local.indexVersion>=3)return;render();}
     }
     const r=await fetch("./research.json",{cache:"no-cache",credentials:"omit",referrerPolicy:"no-referrer"});
     if(!r.ok)throw new Error("Research index unavailable");
@@ -1649,7 +1671,7 @@ function renderContent(){
   $("search").placeholder=inResearch?"Search papers, authors, keywords":page==="Latest"?"Filter stories and papers":"Filter stories";
   $("search").setAttribute("aria-label",inResearch?"Search research papers":page==="Latest"?"Filter stories and papers":"Filter stories");
   renderNav();
-  if(inResearch){$("today").textContent="Open-access research";renderResearch();return;}
+  if(inResearch){$("today").textContent="Research papers";renderResearch();return;}
   if(page==="Latest"){renderLatest();return;}
   $("more").textContent="Load more stories";
   const list=filtered(), groups=page==="Saved"?list.map(a=>({primary:a,other:[]})):groupedNews(list);

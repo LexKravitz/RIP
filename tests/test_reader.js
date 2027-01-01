@@ -299,7 +299,7 @@ test("paper results reuse a cached sort and invalidate when filters or dismissal
 });
 
 const researchURL="https://lexkravitz.github.io/RIP/research.json";
-const snapshot=(id)=>({schemaVersion:1,generatedAt:"2026-12-31T12:00:00Z",papers:[{id:"paper-pmc"+id,pmcid:"PMC"+id,title:"Dopamine in mice",publishedAt:"2026-12-31"}]});
+const snapshot=(id)=>({schemaVersion:1,indexVersion:3,generatedAt:"2026-12-31T12:00:00Z",papers:[{id:"paper-pmc"+id,pmcid:"PMC"+id,title:"Dopamine in mice",publishedAt:"2026-12-31"}]});
 function researchContext(storage,fetcher,cached=true){
   const cache={match:async key=>storage.get(key)?.clone(),put:async(key,response)=>storage.set(key,response.clone())};
   const vmctx=vm.createContext({URL,Date,Intl,console,Response,location:{href:"https://lexkravitz.github.io/RIP/?install=1"},
@@ -801,4 +801,20 @@ test("short custom tags match whole words, and plurals and hyphenated phrases st
   assert.equal(run(`const item=title=>({title,summary:"",topics:[],source:"News"});
     !customTopicHits(item("Officials said health care improved"),["ai","cars"])&&customTopicHits(item("Autonomous cars"),["car"])&&customTopicHits(item("New motorcycle"),["motorcycles"])&&customTopicHits(item("Open-source project"),["open source"])&&customTopicHits(item("AI model"),["ai"])
   `,true),true);
+});
+
+test("abstract-only research is labeled, kept in local search and survives bookmarking",()=>{
+  const p={id:"paper-pmid12345",pmid:"12345",openAccess:false,title:"A subscription paper",publishedAt:"2026-12-31",journal:"Journal",authors:"A Scientist",doi:"10.1234/paper",abstract:"Public abstract about the ventral pallidum.",summary:"A short summary",terms:["ventral","pallidum"]};
+  assert.equal(run(`const p=normalizePaper(${JSON.stringify(p)});p.url==="https://doi.org/10.1234/paper"&&!p.openAccess&&paperMatches(p,"ventral pallidum")&&!sharedPreviewAllowed(p)&&researchFigureID(p)===null`),true);
+  assert.equal(run(`const p=normalizePaper(${JSON.stringify(p)});const saved=normalizeArticle(asBookmark(p));saved.abstract===p.abstract&&saved.openAccess===false&&saved.authors===p.authors&&saved.url===p.url&&!sharedPreviewAllowed(saved)`),true);
+  assert.equal(run(`normalizePaper(${JSON.stringify({...p,doi:"https://evil.invalid"})}).url`),"https://pubmed.ncbi.nlm.nih.gov/12345/");
+  assert.equal(run(`normalizePaper(${JSON.stringify({...p,openAccess:true})})`),null);
+  assert.equal(run(`normalizeArticle({id:"paper-pmc123",source:"Journal",title:"Previously saved",feedId:"research",url:"https://pmc.ncbi.nlm.nih.gov/articles/PMC123/",publishedAt:"2026-12-31"}).openAccess`),true);
+});
+test("the old OA-only cache is upgraded once and still works offline",async()=>{
+  const old={...snapshot(1),indexVersion:2},stored=new Map([[researchURL,Response.json(old)]]);let calls=0;
+  const offline=researchContext(stored,async()=>{calls++;throw Error("offline")});
+  await offline("loadResearch()");assert.equal(calls,1);assert.equal(offline("research.papers[0].id"),"paper-pmc1");
+  const online=researchContext(stored,async()=>{calls++;return Response.json(snapshot(2))});
+  await online("loadResearch()");assert.equal(calls,2);assert.equal(online("research.papers[0].id"),"paper-pmc2");
 });

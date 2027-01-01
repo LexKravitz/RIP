@@ -705,3 +705,23 @@ test("closing or switching papers during figure download aborts the old request 
   assert.equal(signal.aborted,true);release(testFigurePacket());await pending;
   assert.equal(c.nodes.get("showFigures").hidden,true);assert.equal(c.nodes.get("previewFigureList").children.length,0);
 });
+
+test("non-open-access research uses only the local public abstract, never the Worker or figures",async()=>{
+  const calls=[],c=appContext(async(url)=>{calls.push(url);return previewResponse();});
+  const restricted={id:"paper-pmid555",pmid:"555",openAccess:false,title:"A restricted paper",source:"Journal",url:"https://doi.org/10.1234/paper",summary:"Short excerpt",abstract:"Complete public bibliographic abstract.",publishedAt:"2026-12-31"};
+  await c.run("openPreview("+JSON.stringify(restricted)+")");
+  assert.equal(c.nodes.get("previewStatus").textContent,"Not open access · Abstract only");
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,restricted.abstract);
+  assert.equal(c.nodes.get("previewFull").textContent,"Open original paper ↗");
+  assert.equal(c.nodes.get("showFigures").hidden,true);
+  await c.run("toggleResearchFigures()");
+  assert.equal(calls.length,0);
+  const restrictedPMC={...researchArticle,pmid:"555",openAccess:false,abstract:restricted.abstract};
+  assert.equal(c.run("sharedPreviewAllowed("+JSON.stringify(restrictedPMC)+")"),false);
+  await c.run("openPreview("+JSON.stringify(restrictedPMC)+")");
+  assert.equal(calls.length,0);
+  assert.equal(c.nodes.get("showFigures").hidden,true);
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(c.nodes.get("previewFull").textContent,"Open full page ↗");
+  assert.equal(calls.length,1);
+});

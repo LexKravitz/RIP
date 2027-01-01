@@ -78,6 +78,7 @@ button:disabled{cursor:wait;opacity:.6}
 .meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:8px}
 .source{color:var(--ink);font-weight:650}
 .dot{color:var(--subtle)}
+.topic.abstract-only{background:var(--research-bg);color:var(--research-ink)}
 .topic{font-size:11px;font-weight:550;background:var(--accent-bg);color:var(--accent);padding:2px 6px;border-radius:5px;line-height:1.35}
 .story h2{font:650 21px/1.32 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:-.5px;margin:0 0 8px;overflow-wrap:anywhere}
 .headline{text-decoration:none;display:block}

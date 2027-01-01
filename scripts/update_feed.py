@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 import hashlib, html, json, re, sys
+from threading import BoundedSemaphore
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode, urljoin
@@ -14,7 +15,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 4 * 1024 * 1024
 MAX_AGE_DAYS = 30
-MAX_ITEMS = 1800
+MAX_ITEMS = 4500
 MIN_ITEMS_PER_FEED = 40
 TRACKERS = {"fbclid", "gclid", "dclid", "mc_cid", "mc_eid", "cmp", "cmpid", "ref", "referrer", "source", "ocid", "igshid", "mkt_tok", "npr_creators", "npr_creatorsid", "npr_story", "sc", "sfmc_id"}
 PAID = re.compile(r"\b(subscribers?[- ]only|members[- ]only|premium content|paywalled|subscription required|paid subscribers|exclusive to subscribers)\b", re.I)
@@ -167,8 +168,20 @@ def main():
     try: prior=json.loads(args.cache.read_text())
     except (OSError,ValueError): prior={}
     all_items=[]; stats={}
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        futures={pool.submit(fetch,s,now):s for s in sources}
+    # A fixed, shared fetch schedule, never one query or request per reader.
+    # Interleave publishers and cap concurrent requests to the same host.
+    groups={}
+    for source in sources: groups.setdefault(source["hosts"][0],[]).append(source)
+    limits={host:BoundedSemaphore(2) for host in groups}
+    order=[]
+    while any(groups.values()):
+        for group in groups.values():
+            if group: order.append(group.pop(0))
+    def limited_fetch(source):
+        with limits[source["hosts"][0]]:
+            return fetch(source,now)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures={pool.submit(limited_fetch,s):s for s in order}
         for future in as_completed(futures):
             s=futures[future]
             try:

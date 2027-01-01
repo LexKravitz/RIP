@@ -1,4 +1,5 @@
 import unittest
+import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,6 +38,16 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(len(result),1)
         self.assertIn("Science",result[0]["topics"])
         self.assertIn("Technology",result[0]["topics"])
+    def test_expanded_index_is_bounded_and_specialists_preserved(self):
+        from update_feed import MAX_ITEMS, MIN_ITEMS_PER_FEED
+        sources=json.loads((Path(__file__).resolve().parents[1]/"sources.json").read_text())
+        self.assertGreaterEqual(len(sources),80)
+        self.assertEqual(len({s["id"] for s in sources}),len(sources))
+        self.assertEqual(len({s["feed"] for s in sources}),len(sources))
+        self.assertTrue(all(s["feed"].startswith("https://") and s["hosts"] for s in sources))
+        self.assertLessEqual(len(sources)*MIN_ITEMS_PER_FEED,MAX_ITEMS)
+        for wanted in ("woodworking","gardening","motorcycles","cycling","photography","board games","music","chess","cooking","crafts"):
+            self.assertTrue(any(wanted in s.get("searchTags",[]) for s in sources),wanted)
     def test_source_and_item_tags_are_retained(self):
         source={**SOURCE,"searchTags":["motorcycles"],"excerptOnly":True}
         a=parse_feed(rss(item("New Honda model","https://example.org/story",extra="<category>Adventure riding</category>")),source,NOW)[0]

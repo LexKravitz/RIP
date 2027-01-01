@@ -334,5 +334,1130 @@
       "motorcycling"
     ],
     "excerptOnly": true
+  },
+  {
+    "id": "guardian-books",
+    "name": "The Guardian",
+    "section": "Books",
+    "feed": "https://www.theguardian.com/books/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "books",
+      "reading",
+      "literature"
+    ]
+  },
+  {
+    "id": "guardian-film",
+    "name": "The Guardian",
+    "section": "Film",
+    "feed": "https://www.theguardian.com/film/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "film",
+      "movies",
+      "cinema"
+    ]
+  },
+  {
+    "id": "guardian-music",
+    "name": "The Guardian",
+    "section": "Music",
+    "feed": "https://www.theguardian.com/music/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "music",
+      "musicians",
+      "concerts"
+    ]
+  },
+  {
+    "id": "guardian-tv-and-radio",
+    "name": "The Guardian",
+    "section": "TV and radio",
+    "feed": "https://www.theguardian.com/tv-and-radio/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "television",
+      "tv",
+      "radio",
+      "streaming"
+    ]
+  },
+  {
+    "id": "guardian-artanddesign",
+    "name": "The Guardian",
+    "section": "Art and design",
+    "feed": "https://www.theguardian.com/artanddesign/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "art",
+      "design"
+    ]
+  },
+  {
+    "id": "guardian-games",
+    "name": "The Guardian",
+    "section": "Video games",
+    "feed": "https://www.theguardian.com/games/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "video games",
+      "gaming",
+      "games"
+    ]
+  },
+  {
+    "id": "guardian-stage",
+    "name": "The Guardian",
+    "section": "Theater",
+    "feed": "https://www.theguardian.com/stage/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "theater",
+      "theatre",
+      "performance"
+    ]
+  },
+  {
+    "id": "guardian-fashion",
+    "name": "The Guardian",
+    "section": "Fashion",
+    "feed": "https://www.theguardian.com/fashion/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "fashion",
+      "clothing",
+      "style"
+    ]
+  },
+  {
+    "id": "guardian-lifeandstyle",
+    "name": "The Guardian",
+    "section": "Lifestyle",
+    "feed": "https://www.theguardian.com/lifeandstyle/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "guardian-lifeandstyle-health-and-wellbeing",
+    "name": "The Guardian",
+    "section": "Wellbeing",
+    "feed": "https://www.theguardian.com/lifeandstyle/health-and-wellbeing/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "health",
+      "wellbeing",
+      "fitness"
+    ]
+  },
+  {
+    "id": "guardian-education",
+    "name": "The Guardian",
+    "section": "Education",
+    "feed": "https://www.theguardian.com/education/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "education",
+      "schools",
+      "teaching"
+    ]
+  },
+  {
+    "id": "guardian-money",
+    "name": "The Guardian",
+    "section": "Personal finance",
+    "feed": "https://www.theguardian.com/money/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "personal finance",
+      "money",
+      "budgeting"
+    ]
+  },
+  {
+    "id": "guardian-science",
+    "name": "The Guardian",
+    "section": "Science",
+    "feed": "https://www.theguardian.com/science/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [
+      "Science"
+    ],
+    "searchTags": [
+      "science"
+    ]
+  },
+  {
+    "id": "guardian-football",
+    "name": "The Guardian",
+    "section": "Football",
+    "feed": "https://www.theguardian.com/football/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "football",
+      "soccer"
+    ]
+  },
+  {
+    "id": "guardian-sport-tennis",
+    "name": "The Guardian",
+    "section": "Tennis",
+    "feed": "https://www.theguardian.com/sport/tennis/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "tennis"
+    ]
+  },
+  {
+    "id": "guardian-sport-cycling",
+    "name": "The Guardian",
+    "section": "Cycling",
+    "feed": "https://www.theguardian.com/sport/cycling/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "cycling",
+      "bicycle",
+      "bikes"
+    ]
+  },
+  {
+    "id": "guardian-sport-formulaone",
+    "name": "The Guardian",
+    "section": "Formula One",
+    "feed": "https://www.theguardian.com/sport/formulaone/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "formula one",
+      "formula 1",
+      "f1",
+      "motorsport",
+      "racing"
+    ]
+  },
+  {
+    "id": "guardian-sport-cricket",
+    "name": "The Guardian",
+    "section": "Cricket",
+    "feed": "https://www.theguardian.com/sport/cricket/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "cricket"
+    ]
+  },
+  {
+    "id": "guardian-sport-golf",
+    "name": "The Guardian",
+    "section": "Golf",
+    "feed": "https://www.theguardian.com/sport/golf/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "golf"
+    ]
+  },
+  {
+    "id": "guardian-sport-rugby-union",
+    "name": "The Guardian",
+    "section": "Rugby",
+    "feed": "https://www.theguardian.com/sport/rugby-union/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "rugby"
+    ]
+  },
+  {
+    "id": "guardian-world-asia",
+    "name": "The Guardian",
+    "section": "Asia",
+    "feed": "https://www.theguardian.com/world/asia-pacific/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "asia",
+      "asia pacific"
+    ]
+  },
+  {
+    "id": "guardian-world-africa",
+    "name": "The Guardian",
+    "section": "Africa",
+    "feed": "https://www.theguardian.com/world/africa/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "africa"
+    ]
+  },
+  {
+    "id": "guardian-world-europe-news",
+    "name": "The Guardian",
+    "section": "Europe",
+    "feed": "https://www.theguardian.com/world/europe-news/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "europe"
+    ]
+  },
+  {
+    "id": "guardian-world-americas",
+    "name": "The Guardian",
+    "section": "Americas",
+    "feed": "https://www.theguardian.com/world/americas/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "americas"
+    ]
+  },
+  {
+    "id": "npr-business",
+    "name": "NPR",
+    "section": "Business",
+    "feed": "https://feeds.npr.org/1006/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [],
+    "searchTags": [
+      "business",
+      "economy"
+    ]
+  },
+  {
+    "id": "npr-health",
+    "name": "NPR",
+    "section": "Health",
+    "feed": "https://feeds.npr.org/1027/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [],
+    "searchTags": [
+      "health",
+      "medicine"
+    ]
+  },
+  {
+    "id": "npr-arts",
+    "name": "NPR",
+    "section": "Arts and life",
+    "feed": "https://feeds.npr.org/1008/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [],
+    "searchTags": [
+      "arts",
+      "culture"
+    ]
+  },
+  {
+    "id": "npr-books",
+    "name": "NPR",
+    "section": "Books",
+    "feed": "https://feeds.npr.org/1032/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [],
+    "searchTags": [
+      "books",
+      "literature"
+    ]
+  },
+  {
+    "id": "npr-music",
+    "name": "NPR",
+    "section": "Music",
+    "feed": "https://feeds.npr.org/1039/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [],
+    "searchTags": [
+      "music"
+    ]
+  },
+  {
+    "id": "npr-education",
+    "name": "NPR",
+    "section": "Education",
+    "feed": "https://feeds.npr.org/1013/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [],
+    "searchTags": [
+      "education",
+      "schools"
+    ]
+  },
+  {
+    "id": "npr-politics",
+    "name": "NPR",
+    "section": "Politics",
+    "feed": "https://feeds.npr.org/1014/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [
+      "US"
+    ],
+    "searchTags": [
+      "politics"
+    ]
+  },
+  {
+    "id": "npr-food",
+    "name": "NPR",
+    "section": "Food",
+    "feed": "https://feeds.npr.org/1053/rss.xml",
+    "hosts": [
+      "npr.org"
+    ],
+    "topics": [],
+    "searchTags": [
+      "food",
+      "cooking",
+      "recipes"
+    ]
+  },
+  {
+    "id": "pbs",
+    "name": "PBS News",
+    "section": "News",
+    "feed": "https://www.pbs.org/newshour/feeds/rss/headlines",
+    "hosts": [
+      "pbs.org"
+    ],
+    "topics": [
+      "US",
+      "World"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "propublica",
+    "name": "ProPublica",
+    "section": "Investigative journalism",
+    "feed": "https://www.propublica.org/feeds/propublica/main",
+    "hosts": [
+      "propublica.org"
+    ],
+    "topics": [
+      "US"
+    ],
+    "searchTags": [
+      "investigative journalism",
+      "public policy"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "stateline",
+    "name": "Stateline",
+    "section": "State and local policy",
+    "feed": "https://stateline.org/feed/",
+    "hosts": [
+      "stateline.org"
+    ],
+    "topics": [
+      "US"
+    ],
+    "searchTags": [
+      "state politics",
+      "local government",
+      "public policy"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "aljazeera",
+    "name": "Al Jazeera",
+    "section": "World news",
+    "feed": "https://www.aljazeera.com/xml/rss/all.xml",
+    "hosts": [
+      "aljazeera.com"
+    ],
+    "topics": [
+      "World"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "france24",
+    "name": "France 24",
+    "section": "World news",
+    "feed": "https://www.france24.com/en/rss",
+    "hosts": [
+      "france24.com"
+    ],
+    "topics": [
+      "World"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "dw",
+    "name": "Deutsche Welle",
+    "section": "World news",
+    "feed": "https://rss.dw.com/rdf/rss-en-all",
+    "hosts": [
+      "dw.com"
+    ],
+    "topics": [
+      "World"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "cbc",
+    "name": "CBC News",
+    "section": "Canada and world",
+    "feed": "https://www.cbc.ca/webfeed/rss/rss-topstories",
+    "hosts": [
+      "cbc.ca"
+    ],
+    "topics": [
+      "World"
+    ],
+    "searchTags": [
+      "Canada"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "conversation-arts",
+    "name": "The Conversation",
+    "section": "Arts and culture",
+    "feed": "https://theconversation.com/us/arts/articles.atom",
+    "hosts": [
+      "theconversation.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "art",
+      "culture",
+      "humanities"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "conversation-business",
+    "name": "The Conversation",
+    "section": "Economy",
+    "feed": "https://theconversation.com/us/business/articles.atom",
+    "hosts": [
+      "theconversation.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "economy",
+      "business"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "conversation-education",
+    "name": "The Conversation",
+    "section": "Education",
+    "feed": "https://theconversation.com/us/education/articles.atom",
+    "hosts": [
+      "theconversation.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "education",
+      "schools",
+      "teaching"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "conversation-environment",
+    "name": "The Conversation",
+    "section": "Environment and energy",
+    "feed": "https://theconversation.com/us/environment/articles.atom",
+    "hosts": [
+      "theconversation.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "environment",
+      "climate",
+      "energy"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "conversation-ethics",
+    "name": "The Conversation",
+    "section": "Ethics and religion",
+    "feed": "https://theconversation.com/us/ethics/articles.atom",
+    "hosts": [
+      "theconversation.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "ethics",
+      "religion",
+      "philosophy"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "conversation-health",
+    "name": "The Conversation",
+    "section": "Health",
+    "feed": "https://theconversation.com/us/health/articles.atom",
+    "hosts": [
+      "theconversation.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "health",
+      "medicine"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "conversation-politics",
+    "name": "The Conversation",
+    "section": "Politics and society",
+    "feed": "https://theconversation.com/us/politics/articles.atom",
+    "hosts": [
+      "theconversation.com"
+    ],
+    "topics": [
+      "US"
+    ],
+    "searchTags": [
+      "politics",
+      "society"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "conversation-technology",
+    "name": "The Conversation",
+    "section": "Science and technology",
+    "feed": "https://theconversation.com/us/technology/articles.atom",
+    "hosts": [
+      "theconversation.com"
+    ],
+    "topics": [
+      "Science"
+    ],
+    "searchTags": [
+      "science",
+      "technology"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "conversation-world",
+    "name": "The Conversation",
+    "section": "World",
+    "feed": "https://theconversation.com/us/world/articles.atom",
+    "hosts": [
+      "theconversation.com"
+    ],
+    "topics": [
+      "World"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "conversation-local",
+    "name": "The Conversation",
+    "section": "Local",
+    "feed": "https://theconversation.com/us/local/articles.atom",
+    "hosts": [
+      "theconversation.com"
+    ],
+    "topics": [
+      "US"
+    ],
+    "searchTags": [
+      "local government",
+      "community"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "smithsonian",
+    "name": "Smithsonian Magazine",
+    "section": "History, art and science",
+    "feed": "https://www.smithsonianmag.com/rss/latest_articles/",
+    "hosts": [
+      "smithsonianmag.com"
+    ],
+    "topics": [],
+    "excerptOnly": true
+  },
+  {
+    "id": "nasa",
+    "name": "NASA",
+    "section": "Space and astronomy",
+    "feed": "https://www.nasa.gov/rss/dyn/breaking_news.rss",
+    "hosts": [
+      "nasa.gov"
+    ],
+    "topics": [
+      "Science"
+    ],
+    "searchTags": [
+      "space",
+      "astronomy",
+      "spaceflight"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "nasa-jpl",
+    "name": "NASA JPL",
+    "section": "Space science",
+    "feed": "https://www.jpl.nasa.gov/feeds/news/",
+    "hosts": [
+      "jpl.nasa.gov"
+    ],
+    "topics": [
+      "Science"
+    ],
+    "searchTags": [
+      "space",
+      "astronomy",
+      "spaceflight"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "physorg",
+    "name": "Phys.org",
+    "section": "Science",
+    "feed": "https://phys.org/rss-feed/",
+    "hosts": [
+      "phys.org"
+    ],
+    "topics": [
+      "Science"
+    ],
+    "searchTags": [
+      "science"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "usgs",
+    "name": "USGS",
+    "section": "Earth science",
+    "feed": "https://www.usgs.gov/news/national-news-release/feed",
+    "hosts": [
+      "usgs.gov"
+    ],
+    "topics": [
+      "Science"
+    ],
+    "searchTags": [
+      "geology",
+      "earth science",
+      "minerals"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "adafruit",
+    "name": "Adafruit",
+    "section": "Electronics and making",
+    "feed": "https://blog.adafruit.com/feed/",
+    "hosts": [
+      "adafruit.com"
+    ],
+    "topics": [
+      "DIY",
+      "Technology"
+    ],
+    "searchTags": [
+      "electronics",
+      "DIY",
+      "maker"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "arduino",
+    "name": "Arduino Blog",
+    "section": "Electronics and making",
+    "feed": "https://blog.arduino.cc/feed/",
+    "hosts": [
+      "arduino.cc"
+    ],
+    "topics": [
+      "DIY",
+      "Technology"
+    ],
+    "searchTags": [
+      "arduino",
+      "electronics",
+      "DIY",
+      "maker"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "raspberrypi",
+    "name": "Raspberry Pi",
+    "section": "Computing and making",
+    "feed": "https://www.raspberrypi.com/news/feed/",
+    "hosts": [
+      "raspberrypi.com"
+    ],
+    "topics": [
+      "DIY",
+      "Technology"
+    ],
+    "searchTags": [
+      "raspberry pi",
+      "computing",
+      "DIY"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "engadget",
+    "name": "Engadget",
+    "section": "Consumer technology",
+    "feed": "https://www.engadget.com/rss.xml",
+    "hosts": [
+      "engadget.com"
+    ],
+    "topics": [
+      "Technology"
+    ],
+    "searchTags": [
+      "technology",
+      "gadgets"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "gamingonlinux",
+    "name": "GamingOnLinux",
+    "section": "Linux and PC games",
+    "feed": "https://www.gamingonlinux.com/article_rss.php?newsonly",
+    "hosts": [
+      "gamingonlinux.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "gaming",
+      "video games",
+      "linux"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "motor1",
+    "name": "Motor1",
+    "section": "Cars and automotive",
+    "feed": "https://www.motor1.com/rss/news/all/",
+    "hosts": [
+      "motor1.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "cars",
+      "automotive",
+      "automobiles"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "insideevs",
+    "name": "InsideEVs",
+    "section": "Electric vehicles",
+    "feed": "https://insideevs.com/rss/news/all/",
+    "hosts": [
+      "insideevs.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "electric vehicles",
+      "electric cars",
+      "EV"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "rideapart",
+    "name": "RideApart",
+    "section": "Motorcycles",
+    "feed": "https://www.rideapart.com/rss/news/all/",
+    "hosts": [
+      "rideapart.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "motorcycles",
+      "motorbikes",
+      "motorcycling"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "bikepacking",
+    "name": "BIKEPACKING.com",
+    "section": "Cycling and touring",
+    "feed": "https://bikepacking.com/feed/",
+    "hosts": [
+      "bikepacking.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "cycling",
+      "bicycle",
+      "bikepacking",
+      "biking"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "petapixel",
+    "name": "PetaPixel",
+    "section": "Photography",
+    "feed": "https://petapixel.com/feed/",
+    "hosts": [
+      "petapixel.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "photography",
+      "cameras",
+      "photographers"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "dezeen",
+    "name": "Dezeen",
+    "section": "Architecture and design",
+    "feed": "https://www.dezeen.com/feed/",
+    "hosts": [
+      "dezeen.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "architecture",
+      "design"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "lostartpress",
+    "name": "Lost Art Press",
+    "section": "Woodworking",
+    "feed": "https://blog.lostartpress.com/feed/",
+    "hosts": [
+      "lostartpress.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "woodworking",
+      "woodcraft",
+      "carpentry"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "gardentherapy",
+    "name": "Garden Therapy",
+    "section": "Gardening",
+    "feed": "https://gardentherapy.ca/feed/",
+    "hosts": [
+      "gardentherapy.ca"
+    ],
+    "topics": [],
+    "searchTags": [
+      "gardening",
+      "garden",
+      "plants",
+      "horticulture"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "craftgossip",
+    "name": "CraftGossip",
+    "section": "Crafts",
+    "feed": "https://craftgossip.com/feed/",
+    "hosts": [
+      "craftgossip.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "crafts",
+      "crafting",
+      "DIY"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "budgetbytes",
+    "name": "Budget Bytes",
+    "section": "Cooking and recipes",
+    "feed": "https://www.budgetbytes.com/feed/",
+    "hosts": [
+      "budgetbytes.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "food",
+      "cooking",
+      "recipes",
+      "meal planning"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "boardgamegeek",
+    "name": "BoardGameGeek",
+    "section": "Board games",
+    "feed": "https://boardgamegeek.com/rss/news",
+    "hosts": [
+      "boardgamegeek.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "board games",
+      "tabletop gaming"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "chess",
+    "name": "Chess.com News",
+    "section": "Chess",
+    "feed": "https://www.chess.com/rss/news",
+    "hosts": [
+      "chess.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "chess"
+    ],
+    "excerptOnly": true
+  },
+  {
+    "id": "guardian-artanddesign-photography",
+    "name": "The Guardian",
+    "section": "Photography",
+    "feed": "https://www.theguardian.com/artanddesign/photography/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "photography",
+      "photographers",
+      "cameras"
+    ]
+  },
+  {
+    "id": "guardian-artanddesign-architecture",
+    "name": "The Guardian",
+    "section": "Architecture",
+    "feed": "https://www.theguardian.com/artanddesign/architecture/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "architecture",
+      "buildings"
+    ]
+  },
+  {
+    "id": "guardian-stage-dance",
+    "name": "The Guardian",
+    "section": "Dance",
+    "feed": "https://www.theguardian.com/stage/dance/rss",
+    "hosts": [
+      "theguardian.com"
+    ],
+    "topics": [],
+    "searchTags": [
+      "dance",
+      "ballet"
+    ]
   }
 ]

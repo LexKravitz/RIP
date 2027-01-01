@@ -192,15 +192,31 @@ function relativeDate(s){
   if(hours<168) return Math.floor(hours/24)+"d ago";
   return shortDateFormat.format(new Date(s));
 }
-// Match ordinary singular/plural variations in custom topics without a network query.
+// Word/phrase matching avoids short hobby tags such as "AI" and "car"
+// accidentally matching "said" and "care". Keep common plurals and hyphens.
+const customHayCache=new WeakMap(),customTermCache=new Map();
+function topicWords(text){return text.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu," ").trim();}
+function customTermVariants(term){
+  if(customTermCache.has(term))return customTermCache.get(term);
+  const words=topicWords(term).split(" "),last=words.pop(),variants=new Set([last]);
+  if(last.length>=3&&/^[a-z]+$/.test(last)&&!/^(?:news|series|species|physics|politics|economics|ethics|mathematics)$/.test(last)){
+    if(/[^aeiou]ies$/.test(last))variants.add(last.slice(0,-3)+"y");
+    else if(/(?:ches|shes|sses|xes|zes)$/.test(last))variants.add(last.slice(0,-2));
+    else if(last.endsWith("s")&&!/(?:ss|us|is)$/.test(last))variants.add(last.slice(0,-1));
+    else if(/[^aeiou]y$/.test(last))variants.add(last.slice(0,-1)+"ies");
+    else if(/(?:s|x|z|ch|sh)$/.test(last))variants.add(last+"es");
+    else variants.add(last+"s");
+  }
+  // Punctuation-only input is not a topic. The padded phrase is matched
+  // against the single normalized title, summary and public category index.
+  const result=last?[...variants].map(v=>" "+[...words,v].join(" ")+" "):[];
+  if(customTermCache.size>1000)customTermCache.clear();
+  customTermCache.set(term,result);return result;
+}
 function customTopicHits(a,list){
-  const text=hay(a);
-  return list.some(t=>{
-    if(text.includes(t))return true;
-    const singular=/ies$/.test(t)?t.slice(0,-3)+"y":/[a-z]{4,}s$/.test(t)&&!/(ss|us|is)$/.test(t)?t.slice(0,-1):t;
-    if(singular!==t&&text.includes(singular))return true;
-    return false;
-  });
+  let text=customHayCache.get(a);
+  if(text===undefined){text=" "+topicWords(hay(a))+" ";customHayCache.set(a,text);}
+  return list.some(t=>customTermVariants(t).some(v=>text.includes(v)));
 }
 function hits(a,list){if(!list.length)return [];const h=hay(a);return list.filter(t=>h.includes(t));}
 const STOP = new Set("the a an to of in is for on and or as by with from at new after are be has have it that this says says will about why how what who over into more its".split(" "));
@@ -1765,13 +1781,12 @@ async function importPreferences(file){
     writePrefs();applyTheme();initializeWelcome();closeAppDialog($("settingsDialog"));render();ensurePageResearch();loadCustomFeeds();jumpToTop();toast("Settings imported locally.");
   }catch{toast("Could not import this settings file. Choose a valid RIP JSON export.");}
 }
-function localDataSummary(settings=pref){
-  const saved=Object.keys(settings.saved).length,hidden=settings.hidden.length;
+function localDataSummary(settings=pref,views=tabViews){
+  const count=(n,label)=>n+" "+label+(n===1?"":"s");
   return [
-    "Topics, research interests, RSS feeds, filters and appearance",
-    saved+" saved "+(saved===1?"item":"items")+" · "+hidden+" dismissed",
-    "Last tab, search and reading positions",
-    "Cached news, papers and feeds; optional preview preload count"
+    [count(visibleNewsTopics(settings).length,"news topic"),count(settings.customTopics.length,"custom tag"),count(settings.researchInterests.length,"research topic")].join(" · "),
+    [count(settings.customFeeds.length,"RSS feed"),count(Object.keys(settings.saved).length,"saved page"),settings.hidden.length+" dismissed"].join(" · "),
+    count(views.size,"reading position")+" · Settings & cached indexes"
   ];
 }
 function renderLocalDataSummary(){

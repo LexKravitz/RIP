@@ -748,7 +748,7 @@ test("motorcycles matches singular headline words and specialist publisher metad
 
 test("local storage summary reports saved and dismissed totals without a reading log",()=>{
   assert.equal(run(`pref.saved={one:{id:"one"}};pref.hidden=["first","second"];
-    localDataSummary().includes("1 saved item · 2 dismissed")&&localDataSummary().some(s=>s.includes("reading positions"))`),true);
+    localDataSummary().some(s=>s.includes("1 saved page · 2 dismissed"))&&localDataSummary().some(s=>s.includes("reading positions"))`),true);
 });
 test("clear everything removes all RIP personal storage and only this app's public snapshots",async()=>{
   assert.equal(await run(`(async()=>{
@@ -775,4 +775,16 @@ test("canceling clear everything makes no changes; confirmed reset reloads first
     writePrefs();persistReadingPosition();saveLocalFeedCache();
     return reloads===1&&resettingLocalData&&button.disabled&&[KEY,VIEW_KEY,LOCAL_FEEDS_KEY,PRELOAD_BUDGET_KEY].every(k=>localStorage.getItem(k)===null)&&!readPrefs().onboarded;
   })()`,true),true);
+});
+
+test("compact local summary gives counts of all local topic types, feeds and remembered positions",()=>{
+  assert.equal(run(`pref.customTopics=mergeWelcomeTags([],"motorcycles, books").topics;pref.researchInterests=mergeResearchTags([],"dopamine, climate");pref.customFeeds=normalizeCustomFeeds([{id:"localfeed-example",name:"My feed",url:"https://example.org/rss"}]);tabViews.set("Latest",{top:10});
+    const summary=localDataSummary();summary[0]==="4 news topics · 2 custom tags · 2 research topics"&&summary[1]==="1 RSS feed · 0 saved pages · 0 dismissed"&&summary[2].startsWith("1 reading position")
+  `,true),true);
+});
+
+test("short custom tags match whole words, and plurals and hyphenated phrases still match",()=>{
+  assert.equal(run(`const item=title=>({title,summary:"",topics:[],source:"News"});
+    !customTopicHits(item("Officials said health care improved"),["ai","cars"])&&customTopicHits(item("Autonomous cars"),["car"])&&customTopicHits(item("New motorcycle"),["motorcycles"])&&customTopicHits(item("Open-source project"),["open source"])&&customTopicHits(item("AI model"),["ai"])
+  `,true),true);
 });

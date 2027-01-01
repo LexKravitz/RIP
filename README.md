@@ -15,7 +15,9 @@ No account. No ads. No personalized news ranking.
 - Use **Research** to discover and search open-access scientific papers. The shared research index is cached on your device; use its refresh arrow (or the Latest refresh arrow) to download the latest snapshot.
 - Save interesting stories for later. Swipe left or tap × to permanently dismiss a story or paper on this device; Undo reverses an accidental dismissal.
 - Drag tabs to rearrange them, or tap × to hide them.
-- Open **Settings** to choose topics, add keywords, customize research interests, and switch publishers on or off.
+- Open **Settings** to choose topics, create named keyword tabs, customize research interests, and switch publishers on or off. New readers get a short, skippable setup with general news categories.
+- Add public HTTPS RSS or Atom feeds you know are free to read. Your browser fetches them directly (no cookies/referrer), so publishers must allow browser access. Personal feeds are cached locally and use RSS excerpts, not the preview Worker.
+- Export or import a local JSON settings file to move preferences, custom feeds, bookmarks and dismissals between devices.
 
 ## Put it on your phone
 
@@ -23,7 +25,7 @@ Open the app in your usual browser, go to Settings, and select **Install shortcu
 
 ## How private is it?
 
-Your settings, keyword searches, saved stories, dismissals, and last reading position in each tab stay on your device. Everyone gets the same public list of headlines. There are no analytics scripts, tracking cookies, remotely loaded ads, or personalized recommendations.
+Your settings, keyword searches, custom feeds, saved stories, dismissals, and last reading position in each tab stay on your device. Everyone gets the same public list of headlines. There are no analytics scripts, tracking cookies, remotely loaded ads, or personalized recommendations.
 
 By default, the text-preview service sends the selected article URL to a Cloudflare Worker only when you open a preview. Optionally enable **Preload visible headlines** in Settings to fetch up to 30 visible headlines per day on this browser ahead of time and keep the results briefly in browser memory. A count and UTC date are stored on this browser to limit speculative requests, without storing any article URLs in that count. This sends those article URLs before you tap; disable preloading to return to click-only requests. Text previews are enabled by default, but preloading is off by default. Disable text previews in Settings to use only local RSS excerpts. It does not keep a chronological reading history or send your browser cookies to the publisher. Cloudflare and other hosting infrastructure may still process network metadata. The original publisher's privacy policies apply when you visit its page.
 

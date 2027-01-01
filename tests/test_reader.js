@@ -5,8 +5,9 @@ const fs=require("node:fs"),vm=require("node:vm");
 const full=fs.readFileSync(require("node:path").join(__dirname,"../site/app.js"),"utf8");
 // Load pure browser logic without starting the UI.
 const code=full.slice(0, full.indexOf('$("refresh").addEventListener'));
-function run(source){
+function run(source,fresh=false){
   const store=new Map();
+  if(!fresh)store.set("newsreader.preferences.v1",JSON.stringify({theme:"dark",hiddenTabs:[]}));
   const context=vm.createContext({URL,Date,Intl,console,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)}});
   vm.runInContext(code,context);
   return vm.runInContext(source,context);
@@ -403,7 +404,7 @@ function navHarness(){
     return item;
   }
   const ctx=vm.createContext({URL,Date,Intl,console,window,document:{getElementById:()=>nav},
-    localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},
+    localStorage:{getItem:k=>store.get(k)||(k==="newsreader.preferences.v1"?JSON.stringify({theme:"dark",hiddenTabs:[]}):null),setItem:(k,v)=>store.set(k,v)},
     setTimeout:(fn,ms)=>{const id=nextId++;timers.set(id,{fn,ms});return id;},
     clearTimeout:id=>timers.delete(id),requestAnimationFrame:fn=>{const id=nextId++;frames.set(id,fn);return id;},cancelAnimationFrame:id=>frames.delete(id)});
   vm.runInContext(code,ctx);
@@ -604,4 +605,77 @@ test("storage failure leaves functional session-only tab state",()=>{
     localStorage.setItem=()=>{throw Error("blocked")};
     readReadingPosition();y=900;showPage("Science");showPage("Latest");y===900
   `),true);
+});
+
+test("fresh users see general news and no predefined neuroscience research or St. Louis feed",()=>{
+  assert.equal(run(`!pref.onboarded&&pref.researchInterests.length===0&&!navigationPages().includes("Research")&&!navigationPages().includes("Neuroscience")&&!navigationPages().includes("St. Louis")&&["World","US","Science","Technology"].every(t=>navigationPages().includes(t))`,true),true);
+});
+test("previous users retain their existing news and neuroscience defaults without onboarding",()=>{
+  assert.equal(run(`pref.onboarded&&pref.researchInterests.length===4&&navigationPages().includes("Research")&&navigationPages().includes("Neuroscience")&&navigationPages().includes("St. Louis")`),true);
+});
+test("named local keyword tabs independently filter stories, contribute to Latest, and persist ordering",()=>{
+  assert.equal(run(`pref=cloneDefault();pref.customTopics=normalizeCustomTopics([{id:"localtopic-garden",name:"Gardening",keywords:"garden, herbs"},{id:"localtopic-bikes",name:"Bikes",keywords:"bicycle"}]);
+    const base={publishedAt:"2026-12-31",summary:"",source:"Test",topics:[]};
+    data.articles=[{...base,id:"a",title:"Garden beds"},{...base,id:"b",title:"Bicycle repair"},{...base,id:"c",title:"Other news"}];
+    page="localtopic-garden";const own=filtered().map(x=>x.id).join("")==="a";
+    page="Latest";const both=filtered().map(x=>x.id).join("")==="ab";
+    const order=moveTopic(navigationPages(),"localtopic-bikes",1);reorderVisibleTabs(pref,order);writePrefs();pref=readPrefs();
+    const retained=navigationPages().join("|")===order.join("|")&&tabLabel("localtopic-bikes")==="Bikes";
+    const undo=hideNavigationTab(pref,"localtopic-bikes");const hidden=filtered().map(x=>x.id).join("")==="a";undo();
+    own&&both&&retained&&hidden&&filtered().length===2
+  `,true),true);
+});
+test("editing an enabled keyword topic invalidates the cached filter even with an unchanged tab ID",()=>{
+  assert.equal(run(`pref.customTopics=[{id:"localtopic-a",name:"A",keywords:"garden",enabled:true}];page="localtopic-a";
+    const base={publishedAt:"2026-12-31",summary:"",source:"Test",topics:[]};data.articles=[{...base,id:"a",title:"Garden"},{...base,id:"b",title:"Bike"}];
+    const first=filtered()[0].id==="a";pref.customTopics[0].keywords="bike";first&&filtered()[0].id==="b"`),true);
+});
+test("custom feed addresses reject credentials, private host forms and obvious secret URLs",()=>{
+  assert.equal(run(`publicFeedURL("https://example.org/feed.xml")==="https://example.org/feed.xml"&&["http://example.org/rss","https://abc@example.org/rss","https://127.0.0.1/rss","https://example.local/rss","https://example.org:123/rss","https://example.org/rss?token=secret"].every(x=>!publicFeedURL(x))`),true);
+});
+test("user-added feeds contribute to Latest and their named tab, and hiding them removes their items",()=>{
+  assert.equal(run(`pref.customFeeds=normalizeCustomFeeds([{id:"localfeed-example",name:"My blog",url:"https://example.org/rss"}]);
+    const f=pref.customFeeds[0],a={id:"rss-1",title:"A post",source:f.name,summary:"Text",url:"https://example.org/post",publishedAt:"2026-12-31",topics:[],feedId:f.id,localFeed:true};
+    localFeedCache.set(f.id,{url:f.url,articles:[a],updatedAt:Date.now()});localFeedRevision++;
+    const latest=filtered()[0]===a;page=f.id;const personal=filtered()[0]===a;
+    page="Latest";hideNavigationTab(pref,f.id);latest&&personal&&!navigationPages().includes(f.id)&&filtered().length===0`,true),true);
+});
+test("local RSS extraction accepts public dated links and drops gated items and HTML clutter",()=>{
+  assert.equal(run(`
+    const element=(localName,textContent="",children=[],attrs={})=>({localName,textContent,children,getAttribute:k=>attrs[k]||null});
+    const item=(title,url,date="Wed, 30 Dec 2026 12:00:00 GMT")=>element("item","",[element("title",title),element("link",url),element("pubDate",date),element("description","<p>Hello <b>world</b></p><script>bad()</script>")]);
+    const entries=[item("Public news","https://example.org/post"),item("Subscriber-only story","https://example.org/paid"),item("Broken link","javascript:alert(1)"),item("No date","https://example.org/undated","")];
+    globalThis.DOMParser=class{parseFromString(){return {documentElement:element("rss"),getElementsByTagName:()=>[],getElementsByTagNameNS:()=>entries};}};
+    const feed={id:"localfeed-news",name:"Blog",url:"https://example.org/feed"};
+    const articles=parseCustomFeed("<rss/>",feed);
+    const valid=articles.length===1&&articles[0].summary==="Hello world"&&articles[0].localFeed&&articles[0].feedId===feed.id;
+    let blocked=false;try{parseCustomFeed("<!DOCTYPE rss><rss/>",feed);}catch{blocked=true;}
+    valid&&blocked
+  `),true);
+});
+test("settings JSON imports validated local settings without accepting unrelated files",()=>{
+  assert.equal(run(`const parsed=parsePreferencesFile(JSON.stringify({format:"UntrackedNews-settings",version:1,preferences:{theme:"light",customTopics:[{id:"localtopic-bikes",name:"Cycling",keywords:"bikes"}],customFeeds:[{id:"localfeed-unsafe",url:"http://example.org/feed"}],researchInterests:[],hiddenTabs:["Research"]}}));
+    let rejected=false;try{parsePreferencesFile('{"foo":1}');}catch{rejected=true;}
+    parsed.theme==="light"&&parsed.onboarded&&parsed.customTopics.length===1&&parsed.customFeeds.length===0&&rejected`),true);
+});
+test("personal feed snapshots are stored locally and reload without contacting the feed",()=>{
+  assert.equal(run(`const f={id:"localfeed-blog",name:"Blog",url:"https://example.org/feed",enabled:true};pref.customFeeds=[f];
+    localFeedCache.set(f.id,{url:f.url,updatedAt:Date.now(),articles:[{id:"rss-a",title:"Story",summary:"Text",source:"Blog",url:"https://example.org/story",publishedAt:"2026-12-31",topics:[],feedId:f.id}]});
+    saveLocalFeedCache();localFeedCache.clear();readLocalFeedCache();
+    localFeedCache.get(f.id).articles[0].localFeed===true`),true);
+});
+test("personal RSS refresh fetches the exact feed directly without cookies, referrer or redirects and preserves cache on failure",async()=>{
+  const result=run(`
+    const f={id:"localfeed-demo",name:"Demo",url:"https://example.org/feed.xml",enabled:true};pref.customFeeds=[f];
+    globalThis.AbortController=class{constructor(){this.signal={}} abort(){}};
+    globalThis.setTimeout=()=>1;globalThis.clearTimeout=()=>{};render=()=>{};
+    const calls=[];globalThis.fetch=async(url,options)=>{
+      calls.push({url,options});throw Error("CORS blocked");
+    };
+    localFeedCache.set(f.id,{url:f.url,updatedAt:1,articles:[{id:"old"}]});
+    (async()=>{await refreshLocalFeed(f,true);const c=calls[0];
+      return calls.length===1&&c.url===f.url&&c.options.mode==="cors"&&c.options.credentials==="omit"&&c.options.referrerPolicy==="no-referrer"&&c.options.redirect==="error"&&localFeedCache.get(f.id).articles[0].id==="old"&&localFeedStatus.get(f.id).includes("Unavailable");
+    })()
+  `);
+  assert.equal(await result,true);
 });

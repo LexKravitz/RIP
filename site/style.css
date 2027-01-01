@@ -297,3 +297,17 @@ button:disabled{cursor:wait;opacity:.6}
 .philosophy-actions .primary{padding:11px 18px;text-decoration:none}
 .philosophy-link{font-weight:650}
 @media(max-width:680px){.philosophy{padding:30px 19px 48px}.philosophy p{font-size:16px;line-height:1.65}.philosophy h2{margin-top:28px}.philosophy-return{font-size:12px;display:inline-flex;align-items:center;min-height:40px}.philosophy-topbar .brand{font-size:17px;letter-spacing:-.6px}}
+
+.welcome-panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;margin:0 0 22px}
+.welcome-panel h2{font-size:25px;letter-spacing:-.6px;margin:0 0 8px}
+.welcome-panel p{font-size:14px;line-height:1.5;color:var(--muted);margin:0 0 14px}
+.welcome-topics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px}
+.welcome-topics .utility-tab,.welcome-research{min-height:38px;display:flex;align-items:center;gap:8px}
+.welcome-research{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.welcome-actions,.transfer-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:14px}
+.welcome-actions .primary{padding:11px 18px}
+.custom-row .interest-head{gap:9px}
+.custom-row .interest-head input[type="checkbox"]{flex:none;width:20px;height:20px}
+.custom-row .custom-name{min-width:0;flex:1}
+.custom-row small.hint{display:block;margin:4px 0 0}
+@media(max-width:480px){.welcome-panel{padding:16px}.welcome-topics{gap:4px 8px}.welcome-topics .utility-tab{font-size:14px}}

@@ -588,3 +588,17 @@ test("Settings close button consumes the temporary entry and permits opening the
   c.run("simulateBack()");
   assert.equal(c.run("!privacy.open&&position===0"),true);
 });
+
+test("custom RSS articles never contact the preview Worker, even when text preview is enabled",async()=>{
+  let calls=0;
+  const c=appContext(async()=>{calls++;return previewResponse();});
+  await c.run("openPreview("+JSON.stringify({...article,source:"Custom RSS",feedId:"localfeed-example",localFeed:true})+")");
+  assert.equal(calls,0);
+  assert.equal(c.nodes.get("previewBody").children[0].textContent,article.summary);
+});
+test("viewport preloading skips personal RSS feed headlines",async()=>{
+  let calls=0;const c=appContext(async()=>{calls++;return previewResponse();});
+  setVisibleHeadlines(c,[{article:{...article,feedId:"localfeed-example",localFeed:true},rect:visibleRect}]);
+  await c.run("preloadVisiblePreview()");
+  assert.equal(calls,0);
+});

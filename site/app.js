@@ -1719,14 +1719,17 @@ function saveSettings(){
   if(activeHidden)showPage("Latest");else{render();ensurePageResearch();persistReadingPosition();}
   initializeWelcome();loadCustomFeeds();toast("Preferences saved locally.");
 }
-function openPrivacy(){
-  pausePreviewPreload();
+function updatePrivacyStatus(){
   const list=$("statusList");list.replaceChildren();
   for(const s of data.sources){
     const status=data.feeds[s.id];const row=el("div","source-row");
     row.append(el("span","",s.name+" · "+s.section),el("span","status "+(status?.status==="ok"?"ok":""),status?.status==="ok"?status.count+" items":status?.status==="unavailable"?"Unavailable":"Pending"));list.append(row);
   }
   if(!list.children.length)list.append(el("div","source-row","Awaiting first feed update."));
+}
+function openPrivacy(){
+  pausePreviewPreload();
+  updatePrivacyStatus();
   showAppDialog($("privacyDialog"));
 }
 $("refresh").addEventListener("click",refreshCurrentPage);
@@ -1746,6 +1749,7 @@ $("addInterest").addEventListener("click",()=>addInterestRow());
 $("starterInterests").addEventListener("click",()=>{if(!$("researchInterests").children.length||confirm("Replace research topics with the neuroscience starter set?"))setInterestRows(STARTER_RESEARCH);});
 $("clearInterests").addEventListener("click",()=>setInterestRows([]));
 $("about").addEventListener("click",openPrivacy);
+$("aboutSettings").addEventListener("click",openPrivacy);
 $("closeSettings").addEventListener("click",()=>closeAppDialog($("settingsDialog")));
 $("previewEnabled").addEventListener("change",()=>{$("previewPreload").disabled=!$("previewEnabled").checked;});
 $("previewWorker").addEventListener("input",()=>$("previewWorker").setCustomValidity(""));
@@ -1763,6 +1767,7 @@ $("more").addEventListener("click",()=>{limit+=24;render();persistReadingPositio
 $("search").addEventListener("input",e=>{query=e.target.value;limit=24;pendingTabView=null;render();persistReadingPosition();});
 $("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories, dismissals and reading positions on this device?")){pref=cloneDefault();pref.onboarded=true;clearReadingPosition();pruneLocalFeedCache();updatePreviewPreloadSettings();previewCache.clear();researchTheme=pref.researchInterests.length?"My interests":"All papers";researchSort="relevance";page="Latest";query="";$("search").value="";limit=24;writePrefs();applyTheme();closeAppDialog($("settingsDialog"));render();ensurePageResearch();jumpToTop();toast("Local data reset.");}});
 try{history.scrollRestoration="manual";}catch{}
-readLocalFeedCache();readReadingPosition();applyTheme();initializeWelcome();load();ensurePageResearch();loadCustomFeeds();revealActiveTab();
+readLocalFeedCache();readReadingPosition();applyTheme();initializeWelcome();load().then(()=>{if($("privacyDialog").open)updatePrivacyStatus();});ensurePageResearch();loadCustomFeeds();revealActiveTab();
+if(new URLSearchParams(location.search).get("about")==="1")openPrivacy();
 
 

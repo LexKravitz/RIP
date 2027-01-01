@@ -511,7 +511,7 @@ const viewHarness=`
       feedRowMeta.set(n,{key:id});return n;
     });
   }
-  render=paintRows;ensurePageResearch=()=>{};paintRows();
+  render=paintRows;ensurePageResearch=()=>{};loading=false;researchLoaded=true;paintRows();
 `;
 test("each tab remembers scroll position, search and loaded count independently",()=>{
   assert.equal(run(viewHarness+`
@@ -556,5 +556,52 @@ test("revealing the selected tab scrolls only the horizontal navigation",()=>{
     nav.getBoundingClientRect=()=>({left:0,right:300});
     nav.querySelector=()=>({getBoundingClientRect:()=>({left:270,right:370})});
     revealActiveTab();nav.scrollLeft===170&&y===777&&scrollCalls.length===0
+  `),true);
+});
+
+test("local reading bookmarks survive reopening, including the active tab, queries and loaded counts",()=>{
+  assert.equal(run(viewHarness+`
+    limit=48;query="dopamine";y=1700;paintRows();showPage("Research");
+    limit=72;query="feeding";researchTheme="interest:0";researchSort="newest";y=2200;paintRows();
+    persistReadingPosition();
+    const saved=JSON.parse(localStorage.getItem(VIEW_KEY));
+    const savedCorrect=saved.page==="Research"&&saved.views.Latest.top===1700&&saved.views.Research.top===2200&&saved.views.Research.limit===72;
+    tabViews.clear();page="Latest";query="";limit=24;y=0;researchTheme="My interests";researchSort="relevance";
+    readReadingPosition();paintRows();
+    const restoredFilters=page==="Research"&&query==="feeding"&&search.value==="feeding"&&limit===72&&researchTheme==="interest:0"&&researchSort==="newest";
+    maybeRestoreReadingPosition();const restoredScroll=y===2200;
+    showPage("Latest");savedCorrect&&restoredFilters&&restoredScroll&&y===1700&&limit===48&&query==="dopamine"
+  `),true);
+});
+test("loading placeholders cannot overwrite the last known position before cached data arrives",()=>{
+  assert.equal(run(viewHarness+`
+    y=900;persistReadingPosition();tabViews.clear();y=0;loading=true;researchLoaded=false;
+    readReadingPosition();maybeRestoreReadingPosition();persistReadingPosition();
+    const preserved=y===0&&pendingTabView?.top===900&&JSON.parse(localStorage.getItem(VIEW_KEY)).views.Latest.top===900;
+    loading=false;researchLoaded=true;paintRows();maybeRestoreReadingPosition();
+    preserved&&y===900&&pendingTabView===null
+  `),true);
+});
+test("locally saved story anchors restore after reopened feed receives new headlines",()=>{
+  assert.equal(run(viewHarness+`
+    rows.Latest=Array.from({length:100},(_,i)=>"news|story"+i+"|0");paintRows();y=800;persistReadingPosition();
+    tabViews.clear();y=0;rows.Latest.unshift("news|newstory|0");
+    readReadingPosition();paintRows();maybeRestoreReadingPosition();
+    y===900
+  `),true);
+});
+test("malformed or hidden-tab bookmarks are ignored; unreasonable values are bounded",()=>{
+  assert.equal(run(viewHarness+`
+    pref.weights.Science=0;
+    localStorage.setItem(VIEW_KEY,JSON.stringify({page:"Science",views:{Science:{top:500},Latest:{top:-5,limit:999999,query:4,anchor:"https://example.test"},Unknown:{top:200}}}));
+    readReadingPosition();
+    page==="Latest"&&limit===5000&&query===""&&pendingTabView.top===0&&!pendingTabView.anchor&&!tabViews.has("Unknown")
+  `),true);
+});
+test("storage failure leaves functional session-only tab state",()=>{
+  assert.equal(run(viewHarness+`
+    localStorage.getItem=()=>{throw Error("blocked")};
+    localStorage.setItem=()=>{throw Error("blocked")};
+    readReadingPosition();y=900;showPage("Science");showPage("Latest");y===900
   `),true);
 });

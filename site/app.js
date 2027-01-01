@@ -231,64 +231,89 @@ function previewLink(a,label,cls){
 }
 let previewRequest=null;
 function stopPreview(){if(previewRequest){previewRequest.controller.abort();previewRequest=null;}}
-// A preview is a same-document history step, not a new page. No article URL,
-// title, or reading history is put into browser history or persistent storage.
-const PREVIEW_HISTORY_KEY="untrackedNewsTextReader";
-let previewHistoryOwned=false,previewHistoryLeaving=false,previewHistoryTimer=null,previewHistoryFallback=null,queuedPreview=null;
-function isPreviewHistory(){
-  try{return history.state?.[PREVIEW_HISTORY_KEY]===true;}catch{return false;}
-}
-function enterPreviewHistory(){
-  if(previewHistoryOwned)return;
+// All dialogs share anonymous, same-document history entries. A nested
+// dialog (installation help over Settings) consumes only its own entry.
+const MODAL_HISTORY_KEY="untrackedNewsModalDepth";
+const modalStack=[];
+let modalHistoryLeaving=0,modalHistoryTimer=null,modalHistoryFallback=null,queuedModal=null,modalHistoryWired=false;
+function modalHistoryDepth(){
   try{
-    // Reuse an anonymous entry if a browser restored one via Forward/reload.
-    if(!isPreviewHistory())history.pushState({[PREVIEW_HISTORY_KEY]:true},"");
-    previewHistoryOwned=isPreviewHistory();
-  }catch{/* Native dialog close still works if History API is unavailable. */}
+    const depth=history.state?.[MODAL_HISTORY_KEY];
+    return Number.isInteger(depth)&&depth>0&&depth<=8?depth:history.state?.untrackedNewsTextReader===true?1:0;
+  }catch{return 0;}
 }
-function finishPreviewTraversal(){
-  clearTimeout(previewHistoryTimer);clearTimeout(previewHistoryFallback);
-  previewHistoryTimer=null;previewHistoryFallback=null;previewHistoryLeaving=false;
-  const next=queuedPreview;queuedPreview=null;
-  if(next)openPreview(next);
+function deferModalOpen(next){
+  if(!modalHistoryLeaving)return false;
+  queuedModal=next;return true;
 }
-function leavePreviewHistory(){
-  if(!previewHistoryOwned)return;
-  previewHistoryOwned=false;
-  if(!isPreviewHistory())return;
-  previewHistoryLeaving=true;
-  // If the platform already traversed history as part of Back, its popstate
-  // wins; do not go back a second time. UI dismissal otherwise consumes the
-  // temporary entry, keeping the normal page history clean.
-  previewHistoryTimer=setTimeout(()=>{
-    previewHistoryTimer=null;
-    if(!previewHistoryLeaving)return;
-    if(!isPreviewHistory()){finishPreviewTraversal();return;}
-    previewHistoryFallback=setTimeout(finishPreviewTraversal,1500);
-    try{history.back();}catch{finishPreviewTraversal();}
+function showAppDialog(dialog){
+  if(dialog.open)return;
+  if(deferModalOpen(()=>showAppDialog(dialog)))return;
+  dialog.showModal();
+  const entry={dialog,depth:0},parent=modalStack.at(-1),current=modalHistoryDepth();
+  try{
+    // Reuse an anonymous entry restored via Forward/reload. No title, URL
+    // or article identifier is stored in history.
+    const depth=parent?current+1:current||1;
+    if(parent||!current)history.pushState({[MODAL_HISTORY_KEY]:depth},"");
+    if(modalHistoryDepth()===depth)entry.depth=depth;
+  }catch{/* Still allow native close if the History API is unavailable. */}
+  modalStack.push(entry);
+}
+function finishModalTraversal(){
+  clearTimeout(modalHistoryTimer);clearTimeout(modalHistoryFallback);
+  modalHistoryTimer=null;modalHistoryFallback=null;modalHistoryLeaving=0;
+  const next=queuedModal;queuedModal=null;
+  if(next)next();
+}
+function leaveModalHistory(depth){
+  if(!depth||modalHistoryDepth()!==depth)return;
+  modalHistoryLeaving=depth;
+  // Native Back can deliver either cancel or popstate. If it delivers both,
+  // defer traversal until we know whether the browser already moved.
+  modalHistoryTimer=setTimeout(()=>{
+    modalHistoryTimer=null;
+    if(!modalHistoryLeaving)return;
+    if(modalHistoryDepth()!==depth){finishModalTraversal();return;}
+    modalHistoryFallback=setTimeout(finishModalTraversal,1500);
+    try{history.back();}catch{finishModalTraversal();}
   },0);
 }
-function finishPreviewClose(dialog){
+function finishDialogClose(dialog){
   if(dialog.open)return;
-  stopPreview();leavePreviewHistory();schedulePreviewPreload();
+  const index=modalStack.findIndex(entry=>entry.dialog===dialog);
+  if(index<0)return;
+  const [entry]=modalStack.splice(index,1);
+  if(dialog===$("previewDialog"))stopPreview();
+  if(index===modalStack.length)leaveModalHistory(entry.depth);
+  schedulePreviewPreload();
 }
-function dismissPreviewDialog(dialog){
+function closeAppDialog(dialog){
   if(dialog.open)dialog.close();
-  finishPreviewClose(dialog);
+  finishDialogClose(dialog);
 }
-function wirePreviewHistory(dialog){
-  // Escape/native Android Back may arrive as a dialog cancel rather than a
-  // history traversal. Both paths converge on the same dismissal cleanup.
+function wireAppDialog(dialog){
   dialog.addEventListener("cancel",event=>{
     if(event.cancelable)event.preventDefault();
-    dismissPreviewDialog(dialog);
+    closeAppDialog(dialog);
   });
-  dialog.addEventListener("close",()=>finishPreviewClose(dialog));
+  dialog.addEventListener("close",()=>finishDialogClose(dialog));
+  if(dialog===$("previewDialog"))wirePreviewDismiss(dialog,()=>closeAppDialog(dialog));
+  if(modalHistoryWired)return;
+  modalHistoryWired=true;
   window.addEventListener("popstate",()=>{
-    // Reaching the feed entry has already consumed the modal history step.
-    previewHistoryOwned=false;
-    if(dialog.open)dismissPreviewDialog(dialog);
-    if(previewHistoryLeaving)finishPreviewTraversal();
+    const depth=modalHistoryDepth();
+    // Remove already-traversed entries before closing their dialogs, so
+    // the subsequent close events never perform a second history.back().
+    while(modalStack.length){
+      const entry=modalStack.at(-1);
+      if(entry.depth&&entry.depth<=depth)break;
+      modalStack.pop();
+      if(entry.dialog===$("previewDialog"))stopPreview();
+      if(entry.dialog.open)entry.dialog.close();
+    }
+    if(modalHistoryLeaving)finishModalTraversal();
+    schedulePreviewPreload();
   });
 }
 function previewBackdropHit(dialog,event){
@@ -482,7 +507,7 @@ function pausePreviewPreload(keepKey=""){
 }
 function canPreloadPreviews(){
   if(!pref.previewEnabled||!pref.previewPreload||!pref.previewWorker||document.hidden||Date.now()<previewBackoffUntil)return false;
-  if($("previewDialog").open||$("settingsDialog").open||$("privacyDialog").open)return false;
+  if($("previewDialog").open||$("settingsDialog").open||$("privacyDialog").open||$("installDialog").open||pendingTabView)return false;
   const connection=navigator.connection;
   return navigator.onLine!==false&&!connection?.saveData&&!["slow-2g","2g"].includes(connection?.effectiveType);
 }
@@ -569,7 +594,7 @@ async function copyPreviewLink(){
 async function openPreview(a){
   // A fast tap on another headline waits for the previous modal history step
   // to be consumed, avoiding a stale popstate closing the new preview.
-  if(previewHistoryLeaving){queuedPreview=a;return;}
+  if(deferModalOpen(()=>openPreview(a)))return;
   stopPreview();
   const key=previewKey(a.url);pausePreviewPreload(key);
   const dialog=$("previewDialog"),body=$("previewBody"),status=$("previewStatus");
@@ -583,7 +608,7 @@ async function openPreview(a){
   const useWorker=pref.previewEnabled&&pref.previewWorker;
   status.className="preview-status";
   status.textContent=useWorker?"Loading text preview…":summary?"Publisher-provided excerpt":"No text preview available";
-  if(!dialog.open){dialog.showModal();enterPreviewHistory();}
+  if(!dialog.open)showAppDialog(dialog);
   // A closed dialog is not laid out, so reset scroll after opening it.
   $("previewScroll").scrollTop=0;
   if(!useWorker)return;
@@ -715,10 +740,63 @@ function story(group,index){
   }
   wireSwipeDismiss(card,()=>hide(a));return card;
 }
-// Keep a small, session-only view state per section. Nothing is written to
-// storage, browser history, or a server. Retain the rendered count as well as
-// the scroll offset, so a return after "Load more" cannot be clamped to page 1.
-const tabViews=new Map();
+// One current view per section, stored ONLY in this browser. This is a
+// replace-in-place bookmark, not a log of articles read or links visited.
+const VIEW_KEY="newsreader.views.v1",tabViews=new Map();
+let pendingTabView=null,viewSaveTimer=null;
+function sanitizeTabView(raw){
+  if(!raw||typeof raw!=="object")return null;
+  const view={
+    top:Number.isFinite(raw.top)?Math.max(0,Math.min(10000000,raw.top)):0,
+    limit:Number.isFinite(raw.limit)?Math.max(24,Math.min(5000,Math.floor(raw.limit))):24,
+    query:typeof raw.query==="string"?raw.query.slice(0,1000):""
+  };
+  if(typeof raw.anchor==="string"&&/^(news|paper)\|[A-Za-z0-9_-]{1,80}\|[0-9]+$/.test(raw.anchor)&&Number.isFinite(raw.offset)){
+    view.anchor=raw.anchor;view.offset=Math.max(-100000,Math.min(100000,raw.offset));
+  }
+  return view;
+}
+function readReadingPosition(){
+  try{
+    const state=JSON.parse(localStorage.getItem(VIEW_KEY));
+    if(!state||typeof state!=="object")return;
+    for(const name of ALL_TABS){
+      const view=sanitizeTabView(state.views?.[name]);
+      if(view)tabViews.set(name,view);
+    }
+    if(navigationPages().includes(state.page))page=state.page;
+    const view=tabViews.get(page);
+    if(view){limit=view.limit;query=view.query;$("search").value=query;pendingTabView=view;}
+    if(researchTabs().some(([theme])=>theme===state.researchTheme))researchTheme=state.researchTheme;
+    if(["relevance","newest","cited"].includes(state.researchSort))researchSort=state.researchSort;
+  }catch{/* Storage may be blocked or malformed. Keep session-only state. */}
+}
+function persistReadingPosition(){
+  try{
+    if(!pendingTabView)tabViews.set(page,captureTabView());
+    localStorage.setItem(VIEW_KEY,JSON.stringify({page,views:Object.fromEntries(tabViews),researchTheme,researchSort}));
+  }catch{/* The reader works with memory only when storage is unavailable. */}
+}
+function scheduleReadingPositionSave(){
+  if(viewSaveTimer!==null)return;
+  viewSaveTimer=setTimeout(()=>{viewSaveTimer=null;persistReadingPosition();},400);
+}
+function flushReadingPosition(){
+  clearTimeout(viewSaveTimer);viewSaveTimer=null;persistReadingPosition();
+}
+function viewDataReady(){
+  const newsReady=data.articles.length>0||!loading;
+  const papersReady=researchLoaded||!!researchError;
+  return page==="Research"?papersReady:page==="Latest"?newsReady&&(!latestIncludesResearch()||papersReady):page==="Saved"||newsReady;
+}
+function maybeRestoreReadingPosition(){
+  if(!pendingTabView||!viewDataReady())return;
+  const view=pendingTabView;pendingTabView=null;restoreTabView(view);
+}
+function clearReadingPosition(){
+  clearTimeout(viewSaveTimer);viewSaveTimer=null;pendingTabView=null;tabViews.clear();
+  try{localStorage.removeItem(VIEW_KEY);}catch{}
+}
 function feedViewTop(){return document.querySelector(".topbar")?.getBoundingClientRect().bottom||0;}
 function captureTabView(){
   const top=Math.max(0,window.scrollY||0),view={top,limit,query};
@@ -746,8 +824,9 @@ function updateTopButton(){
   $("backToTop").hidden=(window.scrollY||0)<400;
 }
 function jumpToTop(){
+  pendingTabView=null;
   window.scrollTo({top:0,behavior:"instant"});
-  updateTopButton();
+  updateTopButton();persistReadingPosition();
 }
 function restoreTabView(view){
   let top=view?.top||0;
@@ -765,12 +844,17 @@ function restoreTabView(view){
 }
 function showPage(t){
   if(page===t){revealActiveTab();return;}
-  tabViews.set(page,captureTabView());
+  // Do not overwrite a saved position with the empty loading placeholder.
+  if(!pendingTabView)tabViews.set(page,captureTabView());
   const view=tabViews.get(t);
   page=t;limit=view?.limit||24;query=view?.query||"";$("search").value=query;
+  pendingTabView=null;
   render();ensurePageResearch();
   revealActiveTab();
-  restoreTabView(view);
+  if(view?.top>0&&!viewDataReady()){
+    pendingTabView=view;restoreTabView(null);
+  }else restoreTabView(view);
+  persistReadingPosition();
 }
 function closeNavigationTab(name){
   const undo=hideNavigationTab(pref,name);if(!undo)return;
@@ -1127,7 +1211,7 @@ function renderResearchThemes(){
     const left=themes.scrollLeft;
     const buttons=tabs.map(([t,label])=>{
       const b=el("button","theme-btn",label);b.type="button";b.dataset.theme=t;
-      b.addEventListener("click",()=>{researchTheme=t;limit=24;render();});return b;
+      b.addEventListener("click",()=>{researchTheme=t;limit=24;pendingTabView=null;render();persistReadingPosition();});return b;
     });
     themes.replaceChildren(...buttons);themes.scrollLeft=left;
   }
@@ -1210,7 +1294,8 @@ function renderLatest(){
   const message=pending?[includesResearch?"Checking for stories and papers…":"Checking the news…","One moment."]:["No matching items","Choose topics, edit your interests, or try another search."];
   reconcileFeed(feed,items.slice(0,limit),message,!pending);
 }
-function render(){
+function render(){renderContent();maybeRestoreReadingPosition();}
+function renderContent(){
   // The delayed callback runs after the newly rendered feed is in the DOM.
   schedulePreviewPreload();
   $("today").textContent=todayFormat.format(new Date());
@@ -1379,7 +1464,7 @@ function openSettings(){
     const row=el("label","source-row"),c=el("input");c.type="checkbox";c.checked=!pref.disabled.includes(name);c.dataset.publisher=name;row.append(el("span","",name),c);source.append(row);
   }
   if(!source.children.length)source.append(el("div","source-row","Publisher list will appear with the first feed update."));
-  $("settingsDialog").showModal();
+  showAppDialog($("settingsDialog"));
 }
 function saveSettings(){
   const rawWorker=$("previewWorker").value.trim(),worker=normalizePreviewWorker(rawWorker);
@@ -1397,9 +1482,11 @@ function saveSettings(){
   const interests=rows.map(row=>({name:row.querySelector(".interest-name").value,keywords:row.querySelector(".interest-keywords").value}));
   pref.researchInterests=normalizeInterests(interests);
   researchTheme=pref.researchInterests.length?"My interests":"All papers";
-  if(!navigationPages().includes(page)){page="Latest";query="";$("search").value="";}
+  const activeHidden=!navigationPages().includes(page);
   const checks=[...$("sources").querySelectorAll("input")];if(checks.length)pref.disabled=checks.filter(n=>!n.checked).map(n=>n.dataset.publisher);
-  applyTheme();writePrefs();$("settingsDialog").close();limit=24;render();ensurePageResearch();toast("Preferences saved locally.");
+  applyTheme();writePrefs();closeAppDialog($("settingsDialog"));
+  if(activeHidden)showPage("Latest");else{render();ensurePageResearch();persistReadingPosition();}
+  toast("Preferences saved locally.");
 }
 function openPrivacy(){
   pausePreviewPreload();
@@ -1409,11 +1496,11 @@ function openPrivacy(){
     row.append(el("span","",s.name+" · "+s.section),el("span","status "+(status?.status==="ok"?"ok":""),status?.status==="ok"?status.count+" items":status?.status==="unavailable"?"Unavailable":"Pending"));list.append(row);
   }
   if(!list.children.length)list.append(el("div","source-row","Awaiting first feed update."));
-  $("privacyDialog").showModal();
+  showAppDialog($("privacyDialog"));
 }
 $("refresh").addEventListener("click",refreshCurrentPage);
 $("researchRefresh").addEventListener("click",()=>loadResearch(true));
-$("researchSort").addEventListener("change",e=>{researchSort=e.target.value;limit=24;render();});
+$("researchSort").addEventListener("change",e=>{researchSort=e.target.value;limit=24;pendingTabView=null;render();persistReadingPosition();});
 $("settings").addEventListener("click",openSettings);
 wireWeightReordering($("weights"));
 wireNavigationReordering($("navigation"));
@@ -1421,24 +1508,23 @@ $("addInterest").addEventListener("click",()=>addInterestRow());
 $("starterInterests").addEventListener("click",()=>{if(!$("researchInterests").children.length||confirm("Replace research topics with the neuroscience starter set?"))setInterestRows(STARTER_RESEARCH);});
 $("clearInterests").addEventListener("click",()=>setInterestRows([]));
 $("about").addEventListener("click",openPrivacy);
-$("closeSettings").addEventListener("click",()=>$("settingsDialog").close());
+$("closeSettings").addEventListener("click",()=>closeAppDialog($("settingsDialog")));
 $("previewEnabled").addEventListener("change",()=>{$("previewPreload").disabled=!$("previewEnabled").checked;});
 $("previewWorker").addEventListener("input",()=>$("previewWorker").setCustomValidity(""));
-$("closePreview").addEventListener("click",()=>dismissPreviewDialog($("previewDialog")));
+$("closePreview").addEventListener("click",()=>closeAppDialog($("previewDialog")));
 $("previewCopy").addEventListener("click",copyPreviewLink);
-wirePreviewDismiss($("previewDialog"),()=>dismissPreviewDialog($("previewDialog")));
-wirePreviewHistory($("previewDialog"));
-$("settingsDialog").addEventListener("close",schedulePreviewPreload);
-$("privacyDialog").addEventListener("close",schedulePreviewPreload);
+for(const id of ["previewDialog","settingsDialog","privacyDialog","installDialog"])wireAppDialog($(id));
 $("backToTop").addEventListener("click",jumpToTop);
-window.addEventListener("scroll",()=>{updateTopButton();schedulePreviewPreload();},{passive:true});
+window.addEventListener("scroll",()=>{updateTopButton();schedulePreviewPreload();scheduleReadingPositionSave();},{passive:true});
 window.addEventListener("resize",schedulePreviewPreload,{passive:true});
-document.addEventListener("visibilitychange",()=>{if(document.hidden)pausePreviewPreload();else schedulePreviewPreload();});
-$("closePrivacy").addEventListener("click",()=>$("privacyDialog").close());
+document.addEventListener("visibilitychange",()=>{if(document.hidden){pausePreviewPreload();flushReadingPosition();}else schedulePreviewPreload();});
+window.addEventListener("pagehide",flushReadingPosition);
+$("closePrivacy").addEventListener("click",()=>closeAppDialog($("privacyDialog")));
 $("saveSettings").addEventListener("click",saveSettings);
-$("more").addEventListener("click",()=>{limit+=24;render();});
-$("search").addEventListener("input",e=>{query=e.target.value;limit=24;render();});
-$("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories and dismissals on this device?")){pref=cloneDefault();tabViews.clear();updatePreviewPreloadSettings();previewCache.clear();researchTheme="My interests";if(!navigationPages().includes(page)){page="Latest";query="";$("search").value="";limit=24;}writePrefs();applyTheme();$("settingsDialog").close();render();ensurePageResearch();toast("Local data reset.");}});
-applyTheme();load();ensurePageResearch();
+$("more").addEventListener("click",()=>{limit+=24;render();persistReadingPosition();});
+$("search").addEventListener("input",e=>{query=e.target.value;limit=24;pendingTabView=null;render();persistReadingPosition();});
+$("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories, dismissals and reading positions on this device?")){pref=cloneDefault();clearReadingPosition();updatePreviewPreloadSettings();previewCache.clear();researchTheme="My interests";researchSort="relevance";page="Latest";query="";$("search").value="";limit=24;writePrefs();applyTheme();closeAppDialog($("settingsDialog"));render();ensurePageResearch();jumpToTop();toast("Local data reset.");}});
+try{history.scrollRestoration="manual";}catch{}
+readReadingPosition();applyTheme();load();ensurePageResearch();revealActiveTab();
 
 

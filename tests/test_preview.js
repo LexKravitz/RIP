@@ -458,7 +458,7 @@ function historyContext(fetchImpl=()=>{throw Error("unexpected fetch");},saved={
     reader.addEventListener=(name,fn)=>dialogEvents[name]=fn;
     reader.close=function(){if(!this.open)return;this.open=false;dialogEvents.close?.();};
     function simulateBack(){if(position>0){position--;windowEvents.popstate?.({state:history.state});}}
-    wirePreviewHistory(reader);`);
+    wireAppDialog(reader);`);
   return c;
 }
 const nextTick=()=>new Promise(resolve=>setTimeout(resolve,10));
@@ -468,7 +468,7 @@ test("browser Back consumes the anonymous preview entry and never navigates back
   const c=historyContext();
   await openArticle(c);
   assert.equal(c.run("reader.open"),true);
-  assert.equal(c.run("JSON.stringify(history.state)"),'{"untrackedNewsTextReader":true}');
+  assert.equal(c.run("JSON.stringify(history.state)"),'{"untrackedNewsModalDepth":1}');
   assert.equal(c.run("pushCalls"),1);
   c.run("simulateBack()");
   assert.equal(c.run("reader.open"),false);
@@ -484,13 +484,13 @@ test("browser Back consumes the anonymous preview entry and never navigates back
 test("explicit dismissal cleans up one history entry; a late close event is harmless",async()=>{
   const c=historyContext();
   await openArticle(c);
-  c.run("dismissPreviewDialog(reader);dialogEvents.close()");
+  c.run("closeAppDialog(reader);dialogEvents.close()");
   assert.equal(c.run("reader.open"),false);
   await nextTick();
   assert.equal(c.run("backCalls"),1);
   c.run("simulateBack()");
   assert.equal(c.run("history.state.base"),true);
-  assert.equal(c.run("previewHistoryLeaving"),false);
+  assert.equal(c.run("!!modalHistoryLeaving"),false);
 });
 test("platform dialog cancel dismisses the reader and consumes one history entry",async()=>{
   const c=historyContext();
@@ -500,7 +500,7 @@ test("platform dialog cancel dismisses the reader and consumes one history entry
   await nextTick();
   assert.equal(c.run("backCalls"),1);
   c.run("simulateBack()");
-  assert.equal(c.run("previewHistoryLeaving"),false);
+  assert.equal(c.run("!!modalHistoryLeaving"),false);
 });
 test("native cancel followed by popstate does not navigate back twice",async()=>{
   const c=historyContext();
@@ -513,7 +513,7 @@ test("native cancel followed by popstate does not navigate back twice",async()=>
 test("opening a new preview during history cleanup keeps the new preview open",async()=>{
   const c=historyContext();
   await openArticle(c);
-  c.run("dismissPreviewDialog(reader)");
+  c.run("closeAppDialog(reader)");
   await openArticle(c,{...article,title:"Next headline"});
   await nextTick();
   assert.equal(c.run("backCalls"),1);
@@ -537,4 +537,54 @@ test("browser Back aborts an in-flight preview and prevents stale rendering",asy
   assert.equal(signal.aborted,true);
   assert.equal(c.run("reader.open"),false);
   assert.equal(c.run("previewRequest"),null);
+});
+
+function otherDialog(c,id,variable){
+  c.run(`var ${variable}=$(${JSON.stringify(id)});
+    ${variable}.events={};${variable}.addEventListener=(name,fn)=>${variable}.events[name]=fn;
+    ${variable}.close=function(){if(!this.open)return;this.open=false;this.events.close?.();};
+    wireAppDialog(${variable});`);
+}
+test("privacy help and Settings each close on browser Back without leaving the feed",async()=>{
+  const c=historyContext();
+  otherDialog(c,"privacyDialog","privacy");otherDialog(c,"settingsDialog","settings");
+  c.run("showAppDialog(privacy)");
+  assert.equal(c.run("privacy.open&&position===1"),true);
+  c.run("simulateBack()");
+  assert.equal(c.run("!privacy.open&&position===0&&backCalls===0"),true);
+  c.run("showAppDialog(settings);simulateBack()");
+  assert.equal(c.run("!settings.open&&position===0&&modalStack.length===0&&backCalls===0"),true);
+});
+test("nested install help closes before Settings on consecutive Back presses",()=>{
+  const c=historyContext();
+  otherDialog(c,"settingsDialog","settings");otherDialog(c,"installDialog","install");
+  c.run("showAppDialog(settings);showAppDialog(install)");
+  assert.equal(c.run("settings.open&&install.open&&position===2"),true);
+  c.run("simulateBack()");
+  assert.equal(c.run("settings.open&&!install.open&&position===1&&backCalls===0"),true);
+  c.run("simulateBack()");
+  assert.equal(c.run("!settings.open&&!install.open&&position===0&&backCalls===0"),true);
+});
+test("native cancellation in nested installation help consumes just its history entry",async()=>{
+  const c=historyContext();
+  otherDialog(c,"settingsDialog","settings");otherDialog(c,"installDialog","install");
+  c.run("showAppDialog(settings);showAppDialog(install);install.events.cancel({cancelable:true,preventDefault(){}})");
+  assert.equal(c.run("settings.open&&!install.open"),true);
+  await nextTick();
+  assert.equal(c.run("backCalls"),1);
+  c.run("simulateBack()");
+  assert.equal(c.run("settings.open&&position===1&&!modalHistoryLeaving"),true);
+  c.run("simulateBack()");
+  assert.equal(c.run("!settings.open&&position===0"),true);
+});
+test("Settings close button consumes the temporary entry and permits opening the privacy dialog immediately afterward",async()=>{
+  const c=historyContext();
+  otherDialog(c,"privacyDialog","privacy");otherDialog(c,"settingsDialog","settings");
+  c.run("showAppDialog(settings);closeAppDialog(settings);showAppDialog(privacy)");
+  await nextTick();
+  assert.equal(c.run("!settings.open&&!privacy.open&&backCalls===1"),true);
+  c.run("simulateBack()");
+  assert.equal(c.run("privacy.open&&position===1"),true);
+  c.run("simulateBack()");
+  assert.equal(c.run("!privacy.open&&position===0"),true);
 });

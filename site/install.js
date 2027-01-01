@@ -24,7 +24,7 @@
   function open(){
     // Keep the Settings dialog behind this one so unsaved settings aren't discarded.
     refresh();
-    if(!dialog.open)dialog.showModal();
+    if(!dialog.open){if(typeof showAppDialog==="function")showAppDialog(dialog);else dialog.showModal();}
   }
   async function requestInstall(){
     if(installed||accepted||standalone()||(!canUseNewInstall()&&!promptEvent)){open();return;}
@@ -50,10 +50,11 @@
   });
   button.addEventListener("click",requestInstall);
   document.getElementById("installApp").addEventListener("click",requestInstall);
-  document.getElementById("closeInstall").addEventListener("click",()=>dialog.close());
-  document.getElementById("doneInstall").addEventListener("click",()=>dialog.close());
+  document.getElementById("closeInstall").addEventListener("click",()=>{if(typeof closeAppDialog==="function")closeAppDialog(dialog);else dialog.close();});
+  document.getElementById("doneInstall").addEventListener("click",()=>{if(typeof closeAppDialog==="function")closeAppDialog(dialog);else dialog.close();});
   if(new URLSearchParams(location.search).get("install")==="1")open();
   if("serviceWorker" in navigator){
     navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(()=>{});
   }
 })();
+

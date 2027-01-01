@@ -416,7 +416,7 @@ function previewLink(a,label,cls){
   return anchor;
 }
 let previewRequest=null;
-function stopPreview(){if(previewRequest){previewRequest.controller.abort();previewRequest=null;}}
+function stopPreview(){if(previewRequest){previewRequest.controller.abort();previewRequest=null;}stopFigurePreview();}
 // All dialogs share anonymous, same-document history entries. A nested
 // dialog (installation help over Settings) consumes only its own entry.
 const MODAL_HISTORY_KEY="untrackedNewsModalDepth";
@@ -784,6 +784,148 @@ async function copyPreviewLink(){
   $("previewCopy").className="icon-btn copy-link-btn"+(copied?" is-copied":"");
   $("previewCopy").setAttribute("aria-label",copied?"Article link copied":"Copy article link");
 }
+// Research figures are click-only, are kept in the open dialog's memory,
+// and are made into local Blob URLs rather than loaded from third parties.
+const FIGURE_PAYLOAD_MAX=8*1024*1024+250004,FIGURE_MANIFEST_MAX=250000,FIGURE_ONE_MAX=3*1024*1024,FIGURE_COUNT_MAX=10;
+const FIGURE_MIME=new Set(["image/jpeg","image/png","image/webp"]);
+let figurePaper=null,figureRequest=null,figureLoaded=false,figureURLs=[];
+function researchFigureID(a){
+  if(!a||!(a.pmcid||a.feedId==="research"||/^paper-pmc\d+$/.test(a.id||"")))return null;
+  try{
+    const u=new URL(a.url),match=u.pathname.match(/^\/articles\/(PMC[1-9]\d{0,10})\/?$/);
+    if(u.origin!=="https://pmc.ncbi.nlm.nih.gov"||u.username||u.password||!match||a.pmcid&&a.pmcid!==match[1])return null;
+    return match[1];
+  }catch{return null;}
+}
+function releaseFigureURLs(){
+  for(const url of figureURLs)URL.revokeObjectURL(url);
+  figureURLs=[];
+}
+function stopFigurePreview(){
+  if(figureRequest){figureRequest.controller.abort();figureRequest=null;}
+  if(!figurePaper&&!figureURLs.length&&!figureLoaded)return;
+  figurePaper=null;figureLoaded=false;releaseFigureURLs();
+  $("previewFigureList").replaceChildren();$("previewFigureSource").replaceChildren();
+  $("previewFigures").hidden=true;$("showFigures").hidden=true;
+}
+function prepareFigurePreview(a,useWorker){
+  const id=useWorker?researchFigureID(a):null;
+  figurePaper=id?{id,worker:pref.previewWorker}:null;figureLoaded=false;
+  const button=$("showFigures");
+  button.hidden=!figurePaper;button.disabled=false;button.textContent="Show figures";button.setAttribute("aria-expanded","false");
+  $("previewFigures").hidden=true;$("previewFigureStatus").textContent="";
+  $("previewFigureList").replaceChildren();$("previewFigureSource").replaceChildren();
+}
+async function boundedFigureBuffer(response){
+  if(Number(response.headers.get("content-length"))>FIGURE_PAYLOAD_MAX||!response.body){await response.body?.cancel();throw Error("Size");}
+  const reader=response.body.getReader(),chunks=[];let size=0;
+  try{
+    for(;;){
+      const {done,value}=await reader.read();if(done)break;
+      size+=value.byteLength;
+      if(size>FIGURE_PAYLOAD_MAX){await reader.cancel();throw Error("Size");}
+      chunks.push(value);
+    }
+  }finally{reader.releaseLock();}
+  const bytes=new Uint8Array(size);let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return bytes;
+}
+function decodeFigurePacket(bytes,id){
+  if(bytes.byteLength<5||bytes.byteLength>FIGURE_PAYLOAD_MAX)throw Error("Size");
+  const length=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(0);
+  if(length<2||length>FIGURE_MANIFEST_MAX||length+4>=bytes.byteLength)throw Error("Manifest");
+  const m=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+length)));
+  if(m.pmcid!==id||!Number.isSafeInteger(m.version)||m.version<1||!Number.isSafeInteger(m.found)||m.found<1||
+     !["CC0","CC BY","CC BY-SA","CC BY-ND","CC BY-NC","CC BY-NC-SA","CC BY-NC-ND"].includes(m.license)||
+     !Array.isArray(m.figures)||!m.figures.length||m.figures.length>FIGURE_COUNT_MAX||m.found<m.figures.length)throw Error("Manifest");
+  let offset=4+length,total=0;
+  const figures=m.figures.map(f=>{
+    if(!f||!FIGURE_MIME.has(f.mime)||!Number.isSafeInteger(f.length)||f.length<1||f.length>FIGURE_ONE_MAX||offset+f.length>bytes.byteLength||typeof f.label!=="string")throw Error("Figure");
+    const result={label:f.label.slice(0,90),caption:typeof f.caption==="string"?f.caption.slice(0,5000):"",mime:f.mime,bytes:bytes.subarray(offset,offset+f.length)};
+    offset+=f.length;total+=f.length;return result;
+  });
+  if(offset!==bytes.byteLength||total>8*1024*1024)throw Error("Size");
+  const clean=(key,max)=>typeof m[key]==="string"?m[key].slice(0,max):"";
+  let licenseURL="";
+  try{
+    const u=new URL(m.licenseURL);
+    if(u.origin==="https://creativecommons.org"&&!u.username&&!u.password&&!u.search&&!u.hash&&
+      /^\/(?:licenses\/by(?:-nc|-nd|-sa|-nc-nd|-nc-sa)?|publicdomain\/zero)\/\d\.\d\/?$/.test(u.pathname))licenseURL=u.href;
+  }catch{}
+  return {pmcid:id,version:m.version,found:m.found,license:m.license,licenseURL,title:clean("title",650),citation:clean("citation",650),authors:clean("authors",3500),copyright:clean("copyright",500),figures};
+}
+function renderFigureGallery(data){
+  const list=$("previewFigureList"),source=$("previewFigureSource"),nodes=[];
+  releaseFigureURLs();
+  for(const figure of data.figures){
+    const item=el("figure","research-figure"),scroll=el("div","figure-image-scroll");
+    const button=el("button","figure-zoom");button.type="button";button.setAttribute("aria-pressed","false");
+    button.title="Tap to enlarge";button.setAttribute("aria-label","Enlarge "+figure.label);
+    const img=el("img","figure-image");img.alt=figure.label;img.decoding="async";img.loading="lazy";
+    const url=URL.createObjectURL(new Blob([figure.bytes],{type:figure.mime}));figureURLs.push(url);img.src=url;
+    button.addEventListener("click",()=>{
+      const expanded=button.classList.toggle("zoomed");button.setAttribute("aria-pressed",String(expanded));
+      button.title=expanded?"Tap to fit":"Tap to enlarge";button.setAttribute("aria-label",(expanded?"Fit ":"Enlarge ")+figure.label);
+      if(!expanded)scroll.scrollLeft=0;
+    });
+    button.append(img);scroll.append(button);
+    const caption=el("figcaption","figure-caption");caption.append(el("strong","",figure.label));
+    if(figure.caption)caption.append(el("p","",figure.caption));
+    item.append(scroll,caption);nodes.push(item);
+  }
+  list.replaceChildren(...nodes);
+  const attribution=el("p","",[data.authors,data.title,data.citation,data.copyright].filter(Boolean).join(" · "));
+  const provenance=el("p","","Source: NLM PubMed Central Article Datasets · Archive version "+data.version+" · ");
+  if(data.licenseURL){
+    const a=el("a","",data.license);a.href=data.licenseURL;a.target="_blank";a.rel="noopener noreferrer";a.referrerPolicy="no-referrer";provenance.append(a);
+  }else provenance.append(el("span","",data.license));
+  provenance.append(el("span",""," · Original figures, unmodified. Refer to the original article for the current version and license."));
+  source.replaceChildren(attribution,provenance);
+  $("previewFigureStatus").textContent=data.figures.length===data.found?
+    data.figures.length+" figure"+(data.figures.length===1?"":"s")+" · Tap an image to enlarge":
+    "Showing "+data.figures.length+" of "+data.found+" figures · Others may be restricted, unsupported, or too large. Tap an image to enlarge.";
+}
+async function toggleResearchFigures(){
+  const button=$("showFigures"),panel=$("previewFigures"),status=$("previewFigureStatus");
+  if(!figurePaper||!$("previewDialog").open||!pref.previewEnabled||pref.previewWorker!==figurePaper.worker||figureRequest)return;
+  if(figureLoaded){
+    panel.hidden=!panel.hidden;button.textContent=panel.hidden?"Show figures":"Hide figures";
+    button.setAttribute("aria-expanded",String(!panel.hidden));return;
+  }
+  const paper=figurePaper,controller=new AbortController(),request={controller};
+  figureRequest=request;button.disabled=true;button.textContent="Loading figures…";panel.hidden=false;
+  button.setAttribute("aria-expanded","true");status.textContent="Loading original figures…";
+  const timeout=setTimeout(()=>controller.abort(),24000);
+  try{
+    const endpoint=new URL("/figures",paper.worker).href;
+    const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pmcid:paper.id}),
+      credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store",signal:controller.signal});
+    if(!response.ok){
+      if(response.status===403||response.status===404)throw Error("upgrade");
+      throw Error("unavailable");
+    }
+    if((response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase()!=="application/vnd.rip.figures"){
+      const result=await response.json();
+      throw Error(["license","none","unavailable"].includes(result.reason)?result.reason:"unavailable");
+    }
+    const payload=decodeFigurePacket(await boundedFigureBuffer(response),paper.id);
+    if(controller.signal.aborted||figureRequest!==request||figurePaper!==paper||!$("previewDialog").open)return;
+    renderFigureGallery(payload);figureLoaded=true;button.textContent="Hide figures";
+  }catch(error){
+    if(figureRequest!==request||figurePaper!==paper||!$("previewDialog").open)return;
+    releaseFigureURLs();$("previewFigureList").replaceChildren();$("previewFigureSource").replaceChildren();
+    status.textContent=error.message==="license"?"The archive doesn't provide an eligible reusable license for these figures. Open the original paper.":
+      error.message==="none"?"No numbered figures are available from the archive. Open the original paper.":
+      error.message==="upgrade"?"This preview service needs Worker v5 to show figures. Open the original paper in the meantime.":
+      "Figures couldn't be retrieved. They may be restricted, unsupported, too large, or temporarily unavailable. Open the original paper.";
+    button.textContent="Try figures again";
+  }finally{
+    clearTimeout(timeout);
+    if(figureRequest===request){figureRequest=null;button.disabled=false;if(!figureLoaded&&button.textContent==="Loading figures…"){button.textContent="Try figures again";status.textContent="Figures took too long. Try again or open the original paper.";}}
+  }
+}
+
 async function openPreview(a){
   // A fast tap on another headline waits for the previous modal history step
   // to be consumed, avoiding a stale popstate closing the new preview.
@@ -799,6 +941,7 @@ async function openPreview(a){
   const summary=typeof a.summary==="string"?a.summary.trim():"";
   previewParagraphs(body,[summary||"No publisher-provided excerpt is available."]);
   const useWorker=pref.previewEnabled&&pref.previewWorker&&sharedPreviewAllowed(a);
+  prepareFigurePreview(a,useWorker);
   status.className="preview-status";
   status.textContent=useWorker?"Loading text preview…":summary?"Publisher-provided excerpt":"No text preview available";
   if(!dialog.open)showAppDialog(dialog);
@@ -1943,6 +2086,7 @@ $("previewEnabled").addEventListener("change",()=>{$("previewPreload").disabled=
 $("previewWorker").addEventListener("input",()=>$("previewWorker").setCustomValidity(""));
 $("closePreview").addEventListener("click",()=>closeAppDialog($("previewDialog")));
 $("previewCopy").addEventListener("click",copyPreviewLink);
+$("showFigures").addEventListener("click",toggleResearchFigures);
 for(const id of ["previewDialog","settingsDialog","privacyDialog","installDialog"])wireAppDialog($(id));
 $("backToTop").addEventListener("click",jumpToTop);
 window.addEventListener("scroll",()=>{updateTopButton();schedulePreviewPreload();scheduleReadingPositionSave();},{passive:true});

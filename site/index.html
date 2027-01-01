@@ -5,22 +5,22 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="Read in Peace: a personal news reader for public, free-to-read stories. No tracking.">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="RIP">
-  <link rel="manifest" href="manifest.webmanifest?v=50">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=50">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=50">
+  <link rel="manifest" href="manifest.webmanifest?v=51">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/untracked-touch.png?v=51">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/untracked-192.png?v=51">
   <title>RIP</title>
-  <link rel="stylesheet" href="style.css?v=50">
+  <link rel="stylesheet" href="style.css?v=51">
 </head>
 <body>
 <header class="topbar">
   <div class="top-inner">
-    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=50" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/RIP" aria-label="RIP version 50 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v50 · GitHub ↗</a></div>
+    <div class="brand-group"><a class="brand" href="./" aria-label="RIP home"><img class="mark" src="icons/untracked-192.png?v=51" alt=""><span>RIP</span></a><a class="brand-version" href="https://github.com/LexKravitz/RIP" aria-label="RIP version 51 — open-source code on GitHub" target="_blank" rel="noopener noreferrer">v51 · GitHub ↗</a></div>
     <div class="top-actions">
       <button class="icon-btn" id="refresh" aria-label="Refresh news" title="Refresh news">↻</button>
       <button class="icon-btn" id="settings" aria-label="Settings" title="Settings">⚙</button>
@@ -71,7 +71,9 @@
   </div>
   <div class="dialog-scroll preview-scroll" id="previewScroll" tabindex="0" aria-label="Article text">
     <header class="preview-article-head"><p id="previewSource"></p><h2 id="previewTitle"></h2><p id="previewAuthor"></p></header>
-    <p class="preview-status" id="previewStatus" role="status"></p><div id="previewBody" class="preview-body"></div>
+    <div class="preview-status-row"><p class="preview-status" id="previewStatus" role="status"></p><button id="showFigures" class="figure-toggle" type="button" aria-controls="previewFigures" aria-expanded="false" hidden>Show figures</button></div>
+    <section id="previewFigures" class="research-figures" aria-label="Research figures" hidden><p id="previewFigureStatus" role="status"></p><div id="previewFigureList"></div><div id="previewFigureSource" class="figure-source"></div></section>
+    <div id="previewBody" class="preview-body"></div>
   </div>
 </dialog>
 <dialog id="settingsDialog" class="dialog" aria-labelledby="settingsTitle">
@@ -134,7 +136,7 @@
     <h3>News and personal feeds</h3>
     <p>News is sorted newest first, without personalized ranking. Your own RSS feeds are fetched directly by your browser; publishers may see your IP address. Feed URLs and cached excerpts stay on your device.</p>
     <h3>Article previews</h3>
-    <p>When you open a headline, its URL is sent to a Cloudflare Worker to fetch available text. If you turn on preloading, some visible URLs are sent before you tap. Previews are kept in memory; RIP does not log article requests or send your cookies. You can turn previews off in Settings.</p>
+    <p>When you open a headline, its URL is sent to a Cloudflare Worker to fetch available text. If you turn on preloading, some visible URLs are sent before you tap. Previews are kept in memory; RIP does not log article requests or send your cookies. Show figures on a research paper sends its PMC identifier to the Worker, which fetches reusable licensed figures from the NLM archive only on request. Figures are released when you close the reader. You can turn previews off in Settings.</p>
     <p>RIP does not bypass paywalls. Every story links back to its original publisher without a referrer. Journalism costs money, so if you like a source, consider supporting it directly. Publishers and hosting providers may log their own traffic, including IP addresses.</p>
     <h3>Research</h3>
     <p>Research searches a shared index of open-access papers from Europe PMC. Your searches and interests stay on your device. The index is not exhaustive.</p>
@@ -144,7 +146,7 @@
 </dialog>
 <dialog id="installDialog" class="dialog" aria-labelledby="installTitle">
   <div class="dialog-head">
-    <div class="install-brand"><img src="icons/untracked-192.png?v=50" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
+    <div class="install-brand"><img src="icons/untracked-192.png?v=51" width="56" height="56" alt=""><div><h2 id="installTitle">Install RIP</h2><p>Free · No account</p></div></div>
     <button id="closeInstall" class="icon-btn" aria-label="Close installation instructions">×</button>
   </div>
   <div class="dialog-scroll">
@@ -172,8 +174,8 @@
   <div class="dialog-foot"><button id="doneInstall" class="primary" type="button">Done</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="app.js?v=50"></script>
-<script src="install.js?v=50"></script>
+<script src="app.js?v=51"></script>
+<script src="install.js?v=51"></script>
 </body>
 </html>
 

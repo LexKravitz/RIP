@@ -16,7 +16,7 @@ You can now tap headlines. The preview service uses no account, API key, databas
 
 ## Updating an existing Worker
 
-Open **Workers & Pages → untracked-preview → Edit code**, replace the code with the latest [preview.mjs](preview.mjs), and click **Deploy**. Opening the Worker URL should report version 4. Version 4 expands the exact-host allowlist to the curated news sources in sources.json, with only explicitly approved article-bearing subdomains. The Worker briefly reuses public robots.txt policy files in memory, which can remove one publisher round trip on a warm cache hit. No article text or reader metadata is retained. Personal RSS feeds still use local feed excerpts only.
+Open **Workers & Pages → untracked-preview → Edit code**, replace the code with the latest [preview.mjs](preview.mjs), and click **Deploy**. Opening the Worker URL should report version 5. Version 5 adds the click-only research figure route and retains the exact-host allowlist for curated news sources in sources.json, with only explicitly approved article-bearing subdomains. The Worker briefly reuses public robots.txt policy files in memory, which can remove one publisher round trip on a warm cache hit. No article text or reader metadata is retained. Personal RSS feeds still use local feed excerpts only.
 
 ## Privacy and access
 
@@ -26,3 +26,11 @@ The Worker accepts requests from the official GitHub Pages origin, restricts req
 
 For CLI deployment, the included `wrangler.toml` disables logging and tracing by default. Run `npx wrangler deploy` from this directory after signing into your Cloudflare account. Keep the account on Workers Free. If hosting your own fork, update the allowed origin in the Worker and the frontend endpoint configuration accordingly.
 
+
+## Research figures (Worker v5)
+
+The Show figures button in a research preview sends only the selected PMCID to the Worker when tapped. The Worker uses the [NLM PMC Article Datasets Cloud Service](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/) at its fixed public AWS archive, checks version metadata and explicit Creative Commons licenses, and matches numbered JATS figure graphics to that same article version’s media files. It excludes separately credited/restricted figures, non-raster assets, ambiguous published versions, retracted papers, and files without a compatible license. Rights screening is conservative but not a guarantee that every third-party exception is detectable. The reader shows article attribution, archive version and license with links to the original article.
+
+No images are fetched until the reader explicitly taps Show figures. Each request returns at most 10 original JPEG/PNG/WebP images, up to 3 MiB each and 8 MiB in total, with bounded metadata and captions. Images are held in local Blob URLs only while the reader is open. No images, article IDs, or viewer data are logged or stored by the Worker; keep Cloudflare observability disabled. No paid feature or external API key is used. Free-tier CPU, network and size limits may prevent some larger galleries from loading.
+
+RIP is currently free, without ads, and noncommercial. It permits unmodified figures under explicit CC BY, CC BY-SA, CC BY-ND, CC0 and the corresponding noncommercial CC licenses. If operating a commercial fork, disable `ALLOW_NONCOMMERCIAL_FIGURES`, and always honor individual figure licenses and credit lines. Article versions and license restrictions can change; consult the original record.

@@ -56,7 +56,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=50","style.css?v=50","install.js?v=50"]){
+  for(const asset of ["app.js?v=51","style.css?v=51","install.js?v=51"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -226,4 +226,14 @@ test("About RIP and the theme toggle are grouped in the Settings header, not the
   assert.ok(!settings.includes('id="theme"')&&!settings.includes('<h3>Appearance</h3>'));
   assert.equal((html.match(/id="aboutSettings"/g)||[]).length,1);
   assert.match(read("app.js"),/\$\("toggleTheme"\)\.addEventListener\("click",toggleTheme\)/);
+});
+
+test("research gallery is hidden by default and permits local Blob images without external image requests",()=>{
+  const html=read("index.html"),app=read("app.js");
+  assert.match(html,/id="showFigures"[^>]*aria-controls="previewFigures"[^>]*hidden/);
+  assert.match(html,/id="previewFigures"[^>]*hidden/);
+  assert.match(html,/img-src 'self' data: blob:;/);
+  assert.ok(app.includes('$("showFigures").addEventListener("click",toggleResearchFigures)'));
+  assert.match(app,/URL\.createObjectURL\(new Blob/);
+  assert.match(app,/URL\.revokeObjectURL/);
 });

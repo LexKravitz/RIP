@@ -1,8 +1,8 @@
-// RIP — Read in Peace: optional, on-demand public text-only articles. No dependencies.
+// RIP — Read in Peace: optional, on-demand public article text and licensed research figures. No dependencies.
 // Deploy as a Cloudflare Worker (Free); disable Workers Logs and traces.
 const ORIGIN = "https://lexkravitz.github.io";
 const AGENT = "UntrackedNewsPreview";
-const UA = AGENT + "/4.0 (+https://github.com/LexKravitz/RIP)";
+const UA = AGENT + "/5.0 (+https://github.com/LexKravitz/RIP)";
 // Exact, deliberately curated news domains from sources.json. Never allow
 // arbitrary subdomains, user-provided RSS sites, or arbitrary URL proxies.
 const DOMAINS = [
@@ -56,8 +56,8 @@ async function fetchPublic(url,accept,signal,fetcher){
   return fetcher(url.href,{method:"GET",headers:outgoingHeaders(accept),
     redirect:"manual",cache:"no-store",signal});
 }
-export async function readBounded(res,limit){
-  if(Number(res.headers.get("content-length"))>limit||!res.body)throw Error("size");
+export async function readBoundedBytes(res,limit){
+  if(Number(res.headers.get("content-length"))>limit||!res.body){await res.body?.cancel();throw Error("size");}
   const reader=res.body.getReader(), chunks=[];let n=0;
   try{
     for(;;){const {done,value}=await reader.read();if(done)break;
@@ -65,8 +65,9 @@ export async function readBounded(res,limit){
   }finally{reader.releaseLock();}
   const bytes=new Uint8Array(n);let pos=0;
   for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.byteLength;}
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
+export async function readBounded(res,limit){return new TextDecoder().decode(await readBoundedBytes(res,limit));}
 export function robotsAllows(text,url){
   // RFC 9309-style groups: use the longest matching product token, otherwise *;
   // among its rules use longest matching path, Allow wins equal lengths.
@@ -280,15 +281,227 @@ function respond(data,status=200,origin=null){
   return new Response(JSON.stringify(data),{status,headers});
 }
 const fail=(origin,status=200)=>respond({ok:false,message:"Text preview unavailable. Open the original article."},status,origin);
+// Official PMC Article Datasets: only the public licensed archive, never a
+// client-supplied image URL, a publisher webpage, or an arbitrary proxy.
+// https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/
+const PMC_ARCHIVE="https://pmc-oa-opendata.s3.amazonaws.com";
+const PMC_BUCKET="pmc-oa-opendata";
+const FIGURE_MAX=10, FIGURE_IMAGE_MAX=3*1024*1024, FIGURE_BYTES_MAX=8*1024*1024;
+const FIGURE_META_MAX=160000, FIGURE_XML_MAX=1800000, FIGURE_VERSIONS_MAX=5;
+// RIP is free and noncommercial. A commercial fork must set this to false.
+const ALLOW_NONCOMMERCIAL_FIGURES=true;
+const FIGURE_TYPE="application/vnd.rip.figures";
+const FIGURE_MIMES={"jpg":"image/jpeg","jpeg":"image/jpeg","png":"image/png","webp":"image/webp"};
+const pmcID=id=>typeof id==="string"&&/^PMC[1-9]\d{0,10}$/.test(id);
+function safeLicense(code){
+  if(typeof code!=="string")return "";
+  const c=code.trim().toUpperCase().replace(/\s+/g," ");
+  if(c==="CC0"||/^CC BY(?:-SA|-ND)?$/.test(c))return c;
+  if(ALLOW_NONCOMMERCIAL_FIGURES&&/^CC BY-NC(?:-SA|-ND)?$/.test(c))return c;
+  return "";
+}
+function xmlUnescape(s){
+  const named={amp:"&",lt:"<",gt:">",quot:'"',apos:"'",nbsp:" ",alpha:"α",beta:"β",gamma:"γ",mu:"μ",ndash:"–",mdash:"—",times:"×",plusmn:"±",copy:"©"};
+  return s.replace(/&(#x[\da-f]+|#\d+|[a-z][a-z\d]*);/gi,(whole,entity)=>{
+    if(entity[0]!=="#")return Object.prototype.hasOwnProperty.call(named,entity)?named[entity]:whole;
+    const num=entity[1].toLowerCase()==="x"?parseInt(entity.slice(2),16):parseInt(entity.slice(1),10);
+    return Number.isInteger(num)&&num>0&&num<=0x10ffff&&!(num>=0xd800&&num<=0xdfff)?String.fromCodePoint(num):"";
+  });
+}
+function xmlText(s){
+  // Never expand a DTD, execute XML or emit source markup into the browser.
+  return normalized(xmlUnescape(s.replace(/<!--[^]*?-->/g,"").replace(/<\/?(?:p|title|list-item|break)(?:\s[^>]*)?\s*\/?>/gi," ").replace(/<[^>]*>/g,"")));
+}
+function xmlBlock(s,tag){
+  return (s.match(new RegExp("<"+tag+"(?=[\\s>])[^>]*>([\\s\\S]*?)<\\/"+tag+"\\s*>","i"))||[])[1]||"";
+}
+function xmlAttribute(s,key){
+  return xmlUnescape((s.match(new RegExp("(?:^|\\s)"+key+"\\s*=\\s*([\"'])(.*?)\\1","i"))||[])[2]||"");
+}
+function versionPrefixes(xml,id){
+  if(!pmcID(id)||/<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml))return [];
+  const versions=[];
+  for(const match of xml.matchAll(/<CommonPrefixes>\s*<Prefix>(PMC\d+\.\d+)\/<\/Prefix>\s*<\/CommonPrefixes>/g)){
+    if(match[1].startsWith(id+".")&&!versions.includes(match[1]))versions.push(match[1]);
+  }
+  // Do not guess the preferred version when the results are incomplete.
+  return versions.length<=FIGURE_VERSIONS_MAX?versions:[];
+}
+function archiveMedia(raw,prefix){
+  try{
+    if(typeof raw!=="string"||raw.length>650)return null;
+    const u=new URL(raw);
+    if(!((u.protocol==="s3:"&&u.hostname===PMC_BUCKET)||(u.protocol==="https:"&&u.origin===PMC_ARCHIVE))||u.username||u.password||u.port||u.hash)return null;
+    const path=decodeURIComponent(u.pathname),base="/"+prefix+"/";
+    if(!path.startsWith(base))return null;
+    const file=path.slice(base.length);
+    if(!/^[\w][\w.()+ -]{0,190}\.(?:jpe?g|png|webp)$/i.test(file)||file.includes(".."))return null;
+    const mime=FIGURE_MIMES[file.split(".").pop().toLowerCase()];
+    return {file,mime,url:new URL(base+encodeURIComponent(file),PMC_ARCHIVE)};
+  }catch{return null;}
+}
+function licenseURL(articleMeta,code){
+  // Preserve the exact reported license version only if it is a real CC URL.
+  const wanted=code==="CC0"?"zero":code.slice(3).toLowerCase();
+  const markup=[...articleMeta.matchAll(/<license(?=[\s>])[^>]*>[\s\S]*?<\/license\s*>/gi)].map(m=>m[0]).join(" ");
+  for(const m of markup.matchAll(/<(?:license|ext-link)(?=[\s>])[^>]*>/gi)){
+    const raw=xmlAttribute(m[0],"xlink:href")||xmlAttribute(m[0],"href");
+    try{
+      const u=new URL(raw);
+      if(!["http:","https:"].includes(u.protocol)||u.hostname!=="creativecommons.org"||u.username||u.password||u.port||u.search||u.hash)continue;
+      const pattern=wanted==="zero"?/^\/publicdomain\/zero\/\d\.\d\/?$/:new RegExp("^/licenses/"+wanted+"/\\d\\.\\d/?$");
+      if(pattern.test(u.pathname))return "https://creativecommons.org"+u.pathname;
+    }catch{}
+  }
+  return "";
+}
+function figureAttribution(xml,meta,license){
+  const front=xmlBlock(xml,"article-meta");
+  const authors=[];
+  for(const m of front.matchAll(/<contrib(?=[\s>])[^>]*>[\s\S]*?<\/contrib\s*>/gi)){
+    const opening=m[0].slice(0,m[0].indexOf(">")+1);
+    if(xmlAttribute(opening,"contrib-type")!=="author")continue;
+    const family=xmlText(xmlBlock(m[0],"surname")),given=xmlText(xmlBlock(m[0],"given-names"));
+    const name=[given,family].filter(Boolean).join(" ")||xmlText(xmlBlock(m[0],"collab"));
+    if(name&&!authors.includes(name)&&authors.join(", ").length+name.length<3500)authors.push(name);
+  }
+  return {title:String(meta.title||"").slice(0,650),citation:String(meta.citation||"").slice(0,650),
+    authors:authors.join(", "),copyright:xmlText(xmlBlock(front,"copyright-statement")).slice(0,500),
+    license,licenseURL:licenseURL(front,license)};
+}
+export function archiveFigureRecords(xml,media,prefix){
+  // Match figure elements, not graphical abstracts, inline math, tables,
+  // supplementary attachments, advertising, or unrelated links.
+  const files=(Array.isArray(media)?media:[]).slice(0,300).map(u=>archiveMedia(u,prefix)).filter(Boolean);
+  const matchFile=href=>{
+    if(!href||href.includes("/")||href.includes("\\")||href.includes(".."))return null;
+    return files.find(x=>x.file===href)||files.find(x=>x.file.replace(/\.(?:jpe?g|png|webp)$/i,"")===href)||null;
+  };
+  let found=0;
+  const records=[],seen=new Set();
+  for(const m of xml.matchAll(/<fig(?=[\s>])[^>]*>[\s\S]*?<\/fig\s*>/gi)){
+    const block=m[0],label=xmlText(xmlBlock(block,"label"));
+    if(!/^(?:(?:extended\s+data\s+|extended\s+)?fig(?:ure)?\.?\s*)?\d+[a-z]?(?:\s|[.:]|$)/i.test(label)||label.length>90)continue;
+    found++;
+    const cap=xmlText(xmlBlock(block,"caption"));
+    // A general article license need not include third-party images.
+    // Err on the side of skipping figures with separate rights or credit notices.
+    if(/<(?:permissions|license|copyright-statement|attrib)(?=[\s/>])/i.test(block)||
+       /(?:©|\bcopyright\b|\b(?:adapted|reproduced|reprinted|modified|redrawn|borrowed)\s+from\b|\b(?:courtesy of|with permission|by permission|third.party|image credit|photo credit|biorender|all rights reserved)\b)/i.test(cap))continue;
+    const graphics=[...block.matchAll(/<graphic(?=[\s>])[^>]*>/gi)];
+    const asset=graphics.map(g=>matchFile(xmlAttribute(g[0],"xlink:href")||xmlAttribute(g[0],"href"))).find(Boolean);
+    if(!asset||seen.has(asset.file))continue;
+    seen.add(asset.file);
+    records.push({...asset,label,caption:cap.length>5000?cap.slice(0,4999)+"…":cap});
+  }
+  // Keep ordinary figures first if JATS places extended data ahead of them.
+  records.sort((a,b)=>Number(/^extended/i.test(a.label))-Number(/^extended/i.test(b.label)));
+  return {found,records:records.slice(0,FIGURE_MAX)};
+}
+function rasterDimensions(bytes,mime){
+  const b=bytes,view=new DataView(b.buffer,b.byteOffset,b.byteLength),ascii=(i,n)=>String.fromCharCode(...b.subarray(i,i+n));
+  if(mime==="image/png"&&b.length>=33&&b[0]===137&&ascii(1,3)==="PNG"&&b[4]===13&&b[5]===10&&b[6]===26&&b[7]===10&&ascii(12,4)==="IHDR")
+    return [view.getUint32(16),view.getUint32(20)];
+  if(mime==="image/jpeg"&&b.length>4&&b[0]===255&&b[1]===216){
+    for(let i=2;i+8<b.length&&i<262144;){
+      if(b[i++]!==255)return null;
+      while(b[i]===255)i++;
+      const marker=b[i++];if(marker===218||marker===217)return null;
+      if(marker===1||(marker>=208&&marker<=215))continue;
+      if(i+2>b.length)return null;
+      const n=view.getUint16(i);if(n<2||i+n>b.length)return null;
+      if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)&&n>=7)return [view.getUint16(i+5),view.getUint16(i+3)];
+      i+=n;
+    }
+  }
+  if(mime==="image/webp"&&b.length>=30&&ascii(0,4)==="RIFF"&&ascii(8,4)==="WEBP"){
+    const chunk=ascii(12,4);
+    if(chunk==="VP8X"&&!(b[20]&2))return [1+b[24]+256*b[25]+65536*b[26],1+b[27]+256*b[28]+65536*b[29]];
+    if(chunk==="VP8L"&&b[20]===47)return [1+b[21]+((b[22]&63)<<8),1+(b[22]>>6)+(b[23]<<2)+((b[24]&15)<<10)];
+    if(chunk==="VP8 "&&b[23]===157&&b[24]===1&&b[25]===42)return [view.getUint16(26,true)&16383,view.getUint16(28,true)&16383];
+  }
+  return null;
+}
+async function archiveGet(url,accept,signal,fetcher){
+  // This service is explicitly intended for automated retrieval; unlike
+  // publisher pages, only official archive objects are requested.
+  if(url.origin!==PMC_ARCHIVE)throw Error("Archive host");
+  const response=await fetchPublic(url,accept,signal,fetcher);
+  if(!response.ok){await response.body?.cancel();throw Error("Archive unavailable");}
+  return response;
+}
+async function archiveMetadata(prefix,signal,fetcher){
+  const url=new URL("/"+prefix+"/"+prefix+".json",PMC_ARCHIVE);
+  return JSON.parse(await readBounded(await archiveGet(url,"application/json",signal,fetcher),FIGURE_META_MAX));
+}
+async function downloadFigure(record,signal,fetcher){
+  try{
+    const response=await archiveGet(record.url,record.mime,signal,fetcher);
+    const declared=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+    if(![record.mime,"application/octet-stream","binary/octet-stream"].includes(declared)){await response.body?.cancel();return null;}
+    const bytes=await readBoundedBytes(response,FIGURE_IMAGE_MAX);
+    const dims=rasterDimensions(bytes,record.mime);
+    if(!dims||dims.some(n=>n<=0||n>12000)||dims[0]*dims[1]>40000000)return null;
+    return {label:record.label,caption:record.caption,mime:record.mime,bytes};
+  }catch{return null;}
+}
+export async function collectResearchFigures(id,fetcher=fetch,signal=AbortSignal.timeout(18000)){
+  if(!pmcID(id))return {reason:"invalid"};
+  const list=new URL("/",PMC_ARCHIVE);list.search=new URLSearchParams({"list-type":"2",prefix:id+".",delimiter:"/","max-keys":"10"}).toString();
+  const versions=versionPrefixes(await readBounded(await archiveGet(list,"application/xml",signal,fetcher),FIGURE_META_MAX),id);
+  if(!versions.length)return {reason:"unavailable"};
+  const versionsMeta=await Promise.all(versions.map(async prefix=>({prefix,meta:await archiveMetadata(prefix,signal,fetcher)})));
+  const published=versionsMeta.filter(({prefix,meta})=>meta?.pmcid===id&&String(meta.version)===prefix.split(".")[1]&&meta.is_manuscript===false);
+  // Prefer an unambiguous published version; never guess among competing copies.
+  if(published.length!==1)return {reason:"unavailable"};
+  const {prefix,meta}=published[0],license=safeLicense(meta.license_code);
+  if(!license||meta.is_pmc_openaccess!==true||meta.is_retracted!==false)return {reason:"license"};
+  if(!Array.isArray(meta.media_urls)||!meta.media_urls.length)return {reason:"unavailable"};
+  const xml=await readBounded(await archiveGet(new URL("/"+prefix+"/"+prefix+".xml",PMC_ARCHIVE),"application/xml,text/xml",signal,fetcher),FIGURE_XML_MAX);
+  const {found,records}=archiveFigureRecords(xml,meta.media_urls,prefix);
+  if(!records.length)return {reason:found?"unavailable":"none"};
+  const images=[];let totalBytes=0;
+  // At most three simultaneous image requests and a bounded number of objects.
+  for(let i=0;i<records.length&&totalBytes<FIGURE_BYTES_MAX;i+=3){
+    const results=await Promise.all(records.slice(i,i+3).map(f=>downloadFigure(f,signal,fetcher)));
+    for(const im of results){
+      if(!im||totalBytes+im.bytes.length>FIGURE_BYTES_MAX)continue;
+      images.push(im);totalBytes+=im.bytes.length;
+    }
+  }
+  if(!images.length)return {reason:"unavailable"};
+  return {pmcid:id,version:Number(meta.version),found,...figureAttribution(xml,meta,license),images};
+}
+function figurePacket(result,origin){
+  const {images,...info}=result;
+  const manifest=new TextEncoder().encode(JSON.stringify({...info,figures:images.map(({bytes,...f})=>({...f,length:bytes.length}))}));
+  const header=new Uint8Array(4);new DataView(header.buffer).setUint32(0,manifest.length);
+  // Binary pack: small JSON manifest followed by original raster bytes.
+  // Avoid CPU-expensive base64 and keep memory bounded on Workers Free.
+  return new Response(new Blob([header,manifest,...images.map(f=>f.bytes)]),{headers:{
+    "Content-Type":FIGURE_TYPE,"Cache-Control":"no-store","Referrer-Policy":"no-referrer",
+    "X-Content-Type-Options":"nosniff","Access-Control-Allow-Origin":origin,"Vary":"Origin"}});
+}
+async function handleFigures(request,fetcher,origin){
+  let id;
+  try{const body=JSON.parse(await readBounded(request,120));id=body.pmcid;}catch{return respond({ok:false,reason:"invalid"},400,origin);}
+  if(!pmcID(id))return respond({ok:false,reason:"invalid"},400,origin);
+  try{
+    const result=await collectResearchFigures(id,fetcher);
+    return result.images?figurePacket(result,origin):respond({ok:false,reason:result.reason},200,origin);
+  }catch{return respond({ok:false,reason:"unavailable"},200,origin);}
+}
+
 export async function handle(request,fetcher=fetch,extract=extractExcerpt,policyCache=null){
   const url=new URL(request.url),origin=request.headers.get("Origin");
-  if(request.method==="GET"&&url.pathname==="/")return respond({service:"RIP preview",version:4},200,origin);
-  if(url.pathname!=="/preview"||origin!==ORIGIN)return fail(origin,403);
+  if(request.method==="GET"&&url.pathname==="/")return respond({service:"RIP preview",version:5},200,origin);
+  if(!["/preview","/figures"].includes(url.pathname)||origin!==ORIGIN)return fail(origin,403);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{
     "Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS",
     "Access-Control-Allow-Headers":"Content-Type","Access-Control-Max-Age":"86400",
     "Cache-Control":"no-store","Vary":"Origin"}});
   if(request.method!=="POST"||!request.headers.get("Content-Type")?.startsWith("application/json"))return fail(origin,405);
+  if(url.pathname==="/figures")return handleFigures(request,fetcher,origin);
   let target;
   try{const body=JSON.parse(await readBounded(request,2200));target=articleURL(body.url);}catch{return fail(origin,400);}
   if(!target)return fail(origin,400);

@@ -131,9 +131,9 @@ const code=app.slice(0,app.indexOf('$("refresh").addEventListener'));
 function appContext(fetchImpl,saved=null,clipboard=null,storage=new Map()){
   const nodes=new Map();
   function node(tag=""){
-    return {tag,open:false,children:[],textContent:"",replaceChildren(...args){this.children=args;},append(x){this.children.push(x);},setAttribute(){},addEventListener(){},showModal(){this.open=true;},select(){},setSelectionRange(){},remove(){},focus(){}};
+    return {tag,open:false,children:[],textContent:"",replaceChildren(...args){this.children=args;},append(...args){this.children.push(...args);},setAttribute(){},addEventListener(){},showModal(){this.open=true;},select(){},setSelectionRange(){},remove(){},focus(){}};
   }
-  const context=vm.createContext({URL,Date,Intl,console,AbortController,setTimeout,clearTimeout,fetch:fetchImpl,
+  const context=vm.createContext({URL,Date,Intl,console,AbortController,setTimeout,clearTimeout,fetch:fetchImpl,Blob,TextEncoder,TextDecoder,
     navigator:{clipboard},window:{innerWidth:400,innerHeight:800},
     document:{hidden:false,querySelector:()=>({getBoundingClientRect:()=>({bottom:100})}),createElement:node,getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}},
     localStorage:{getItem:key=>storage.get(key)??(key==="newsreader.preferences.v1"&&saved!==null?JSON.stringify(saved):null),setItem:(key,value)=>storage.set(key,value)}});
@@ -409,10 +409,10 @@ test("frontend safety cap is marked as an excerpt",async()=>{
   assert.equal(c.nodes.get("previewStatus").textContent,"✓ Article text loaded · Excerpt");
   assert.ok(Array.from(c.nodes.get("previewBody").children,p=>p.textContent).join("\n\n").length<=120000);
 });
-test("worker reports version 4",async()=>{
+test("worker reports version 5",async()=>{
   const {handle}=await mod;
   const result=await handle(new Request(base));
-  assert.equal((await result.json()).version,4);
+  assert.equal((await result.json()).version,5);
 });
 
 
@@ -643,4 +643,65 @@ test("About RIP opened from Settings returns to Settings on Back",()=>{
   assert.equal(c.run("settings.open&&!privacy.open&&position===1"),true);
   c.run("simulateBack()");
   assert.equal(c.run("!settings.open&&position===0"),true);
+});
+
+const researchArticle={id:"paper-pmc1234",pmcid:"PMC1234",title:"Science",source:"Journal",url:"https://pmc.ncbi.nlm.nih.gov/articles/PMC1234/",summary:"Abstract",publishedAt:"2026-12-31"};
+function testFigurePacket(overrides={}){
+  const bytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aAioAAAAASUVORK5CYII=","base64");
+  const m=Buffer.from(JSON.stringify({pmcid:"PMC1234",version:1,found:1,license:"CC BY",title:"Science",authors:"A Test",citation:"Journal",figures:[{label:"Figure 1",caption:"A figure caption",mime:"image/png",length:bytes.length}],...overrides}));
+  const h=Buffer.alloc(4);h.writeUInt32BE(m.length);
+  return new Response(Buffer.concat([h,m,bytes]),{headers:{"Content-Type":"application/vnd.rip.figures"}});
+}
+test("figures stay off for news, disabled previews and personal RSS; opening research only requests text",async()=>{
+  const calls=[],c=appContext(async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return previewResponse();});
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(c.nodes.get("showFigures").hidden,true);
+  await c.run("openPreview("+JSON.stringify(researchArticle)+")");
+  assert.equal(c.nodes.get("showFigures").hidden,false);assert.equal(c.nodes.get("previewFigures").hidden,true);
+  assert.equal(calls.length,2);assert.ok(calls.every(x=>x.url.endsWith("/preview")));
+  c.run("pref.previewEnabled=false");
+  await c.run("openPreview("+JSON.stringify(researchArticle)+")");
+  assert.equal(c.nodes.get("showFigures").hidden,true);assert.equal(calls.length,2);
+  c.run("pref.previewEnabled=true");
+  await c.run("openPreview("+JSON.stringify({...researchArticle,localFeed:true,feedId:"localfeed-test"})+")");
+  assert.equal(c.nodes.get("showFigures").hidden,true);assert.equal(calls.length,2);
+});
+test("figure gallery downloads only after click, uses local Blob URLs and captions, toggles without refetch, and releases on close",async()=>{
+  const calls=[],c=appContext(async(url,opts)=>{
+    calls.push(url);
+    if(url.endsWith("/figures")){
+      assert.equal(opts.credentials,"omit");assert.equal(opts.referrerPolicy,"no-referrer");assert.equal(opts.redirect,"error");
+      assert.deepEqual(JSON.parse(opts.body),{pmcid:"PMC1234"});
+      return testFigurePacket();
+    }
+    return previewResponse();
+  });
+  await c.run("openPreview("+JSON.stringify(researchArticle)+")");
+  await c.run("toggleResearchFigures()");
+  assert.equal(c.nodes.get("showFigures").textContent,"Hide figures");
+  const item=c.nodes.get("previewFigureList").children[0];
+  assert.equal(item.children[1].children[1].textContent,"A figure caption");
+  const imageURL=item.children[0].children[0].children[0].src;
+  assert.ok(imageURL.startsWith("blob:"));
+  await c.run("toggleResearchFigures()");assert.equal(c.nodes.get("previewFigures").hidden,true);
+  await c.run("toggleResearchFigures()");assert.equal(calls.length,2);
+  c.run("stopPreview()");assert.equal(c.run("figureURLs.length"),0);assert.equal(c.nodes.get("previewFigureList").children.length,0);
+  await assert.rejects(fetch(imageURL));
+});
+test("figure packet with mismatched paper id, bad mime or lengths is rejected without a rendered image",async()=>{
+  for(const overrides of [{pmcid:"PMC9876"},{figures:[{mime:"image/svg+xml",length:10,label:"Figure 1"}]},{figures:[{mime:"image/png",length:9999,label:"Figure 1"}]}]){
+    const c=appContext(async url=>url.endsWith("/figures")?testFigurePacket(overrides):previewResponse());
+    await c.run("openPreview("+JSON.stringify(researchArticle)+")");await c.run("toggleResearchFigures()");
+    assert.equal(c.nodes.get("previewFigureList").children.length,0);assert.equal(c.run("figureURLs.length"),0);
+    assert.match(c.nodes.get("previewFigureStatus").textContent,/couldn't be retrieved/);
+  }
+});
+test("closing or switching papers during figure download aborts the old request and discards late results",async()=>{
+  let signal,release;
+  const c=appContext(async(url,opts)=>url.endsWith("/figures")?(signal=opts.signal,new Promise(resolve=>{release=resolve;})):previewResponse());
+  await c.run("openPreview("+JSON.stringify(researchArticle)+")");
+  const pending=c.run("toggleResearchFigures()");
+  await c.run("openPreview("+JSON.stringify(article)+")");
+  assert.equal(signal.aborted,true);release(testFigurePacket());await pending;
+  assert.equal(c.nodes.get("showFigures").hidden,true);assert.equal(c.nodes.get("previewFigureList").children.length,0);
 });

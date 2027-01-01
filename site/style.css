@@ -347,3 +347,22 @@ button:disabled{cursor:wait;opacity:.6}
 .welcome-research-topics label{display:block;font-size:14px;font-weight:650;margin-bottom:8px}
 .welcome-research-topics .field{margin:0}
 .welcome-panel .welcome-research-topics .hint{font-size:12px;line-height:1.45;margin:8px 0 0}
+
+/* Click-only research figures: preserve original plot colors and keep the
+   gallery in the article's scroll area. Only the image pans when enlarged. */
+.preview-status-row{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:0 0 12px}
+.preview-status-row .preview-status{flex:1 1 150px;margin:0}
+.figure-toggle{flex:none;min-height:36px;padding:6px 10px;border:1px solid var(--preview-line);border-radius:7px;background:var(--preview-notice);color:var(--preview-notice-ink);font-size:13px;font-weight:650}
+.figure-toggle:hover{border-color:var(--preview-notice-ink)}
+.research-figures{border:1px solid var(--preview-line);border-radius:9px;background:var(--preview-bg);padding:10px;margin:0 0 18px;min-width:0}
+#previewFigureStatus{color:var(--preview-notice-ink);font-size:12px;line-height:1.4;margin:0 0 9px}
+.research-figure{margin:0 0 14px;min-width:0}
+.figure-image-scroll{overflow:auto;overscroll-behavior-x:contain;max-width:100%;border-radius:6px;background:#fff}
+.figure-zoom{display:block;min-width:0;width:100%;background:#fff;border:0;padding:0;cursor:zoom-in}
+.figure-zoom.zoomed{width:max(200%,800px);cursor:zoom-out}
+.figure-image{display:block;width:100%;height:auto;object-fit:contain}
+.figure-caption{color:var(--ink);font-size:13px;line-height:1.45;padding:7px 1px 0;overflow-wrap:anywhere}
+.figure-caption p{margin:3px 0 0}
+.figure-source{border-top:1px solid var(--preview-line);color:var(--muted);font-size:11px;line-height:1.4;overflow-wrap:anywhere;padding-top:6px}
+.figure-source:empty{display:none}
+.figure-source p{margin:4px 0}

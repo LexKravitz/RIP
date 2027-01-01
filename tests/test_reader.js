@@ -59,6 +59,20 @@ test("dark is default and legacy system defaults migrate",()=>{
   assert.equal(run('localStorage.setItem(KEY,JSON.stringify({theme:"light"}));readPrefs().theme'),"light");
   assert.equal(run('localStorage.setItem(KEY,JSON.stringify({theme:"system",themeVersion:2}));readPrefs().theme'),"system");
 });
+test("compact theme icon switches and persists immediately without submitting other settings",()=>{
+  assert.equal(run(`const icon={textContent:""},btn={title:"",attrs:{},querySelector:()=>icon,setAttribute(k,v){this.attrs[k]=v;}};
+  globalThis.document={documentElement:{dataset:{}},getElementById:()=>btn};
+  applyTheme();const initial=icon.textContent==="☀︎"&&btn.attrs["aria-label"]==="Switch to light mode";
+  toggleTheme();const light=pref.theme==="light"&&document.documentElement.dataset.theme==="light"&&readPrefs().theme==="light"&&icon.textContent==="☾"&&btn.title==="Switch to dark mode";
+  toggleTheme();initial&&light&&pref.theme==="dark"&&readPrefs().theme==="dark"&&document.documentElement.dataset.theme==="dark"`),true);
+});
+test("older system theme preference switches from the current system appearance",()=>{
+  assert.equal(run(`const btn={querySelector:()=>({}),setAttribute(){}};
+  globalThis.document={documentElement:{dataset:{}},getElementById:()=>btn};
+  globalThis.window={matchMedia:()=>({matches:true})};pref.theme="system";applyTheme();
+  const system=effectiveTheme()==="light"&&document.documentElement.dataset.theme==="system";
+  toggleTheme();system&&pref.theme==="dark"&&readPrefs().theme==="dark"`),true);
+});
 test("research searches abstract terms and authors with AND matching",()=>{
   assert.equal(run(`const p={title:"Feeding in mice",authors:"A Smith",journal:"Journal",summary:"Circuit selectivity",terms:["dopamine","striatum"]};paperMatches(p,"dopamine smith")&&!paperMatches(p,"dopamine humans")`),true);
 });

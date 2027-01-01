@@ -633,3 +633,14 @@ test("a newly enabled curated source uses previews even when saved with an old e
   await c.run("openPreview("+JSON.stringify({...article,url:"https://ridermagazine.com/article",feedId:"motorcycles",excerptOnly:true})+")");
   assert.equal(calls,1);
 });
+
+test("About RIP opened from Settings returns to Settings on Back",()=>{
+  const c=historyContext();
+  otherDialog(c,"privacyDialog","privacy");otherDialog(c,"settingsDialog","settings");
+  c.run("showAppDialog(settings);showAppDialog(privacy)");
+  assert.equal(c.run("settings.open&&privacy.open&&position===2"),true);
+  c.run("simulateBack()");
+  assert.equal(c.run("settings.open&&!privacy.open&&position===1"),true);
+  c.run("simulateBack()");
+  assert.equal(c.run("!settings.open&&position===0"),true);
+});

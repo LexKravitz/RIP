@@ -56,7 +56,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=49","style.css?v=49","install.js?v=49"]){
+  for(const asset of ["app.js?v=50","style.css?v=50","install.js?v=50"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -199,7 +199,7 @@ test("Settings puts the local data summary and clear everything first",()=>{
 
 test("settings consolidates the local-data heading into the subtitle and retains the counts",()=>{
   const html=read("index.html"),settings=html.slice(html.indexOf('<dialog id="settingsDialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="settingsDialog"')));
-  assert.match(settings,/<p id="localDataTitle">Everything is saved on this device only.<\/p>/);
+  assert.match(settings,/<p id="localDataTitle">Everything you save stays on this device. <strong>No cloud sync. No account. No ghosts.<\/strong><\/p>/);
   assert.match(settings,/class="local-data-summary" aria-labelledby="localDataTitle"/);
   assert.ok(!settings.includes('<h3 id="localDataTitle">'));
   assert.match(settings,/<ul id="localDataSummary"><\/ul>/);
@@ -213,4 +213,17 @@ test("Research tab has a distinct theme-aware accent whether selected or not",()
   assert.match(css,/\.nav-item\[data-page="Research"\]\{color:var\(--research-ink\)\}/);
   assert.match(css,/\.nav-item\[data-page="Research"\]\.active\{[^}]*background:var\(--research-bg\)/);
   assert.equal((css.match(/--research-ink:#/g)||[]).length,3);
+});
+
+test("About RIP and the theme toggle are grouped in the Settings header, not the main header or lower settings",()=>{
+  const html=read("index.html"),header=html.slice(html.indexOf('<header class="topbar">'),html.indexOf('</header>'));
+  const settings=html.slice(html.indexOf('<dialog id="settingsDialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="settingsDialog"')));
+  const top=settings.slice(0,settings.indexOf('<div class="dialog-scroll">'));
+  assert.match(top,/<h2 id="settingsTitle">Settings<\/h2>/);
+  assert.match(top,/id="aboutSettings"[^>]*>About RIP<\/button>/);
+  assert.match(top,/id="toggleTheme"[^>]*aria-label="Switch to light mode"/);
+  assert.ok(!header.includes('id="about"')&&!header.includes('No tracking'));
+  assert.ok(!settings.includes('id="theme"')&&!settings.includes('<h3>Appearance</h3>'));
+  assert.equal((html.match(/id="aboutSettings"/g)||[]).length,1);
+  assert.match(read("app.js"),/\$\("toggleTheme"\)\.addEventListener\("click",toggleTheme\)/);
 });

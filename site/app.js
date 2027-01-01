@@ -168,7 +168,22 @@ function toast(text, action=null){
   if(action){const b=el("button","",action.label);b.addEventListener("click",()=>{action.run();t.hidden=true;});t.append(b);}
   t.hidden=false;toastTimer=setTimeout(()=>{t.hidden=true;},5000);
 }
-function applyTheme(){document.documentElement.dataset.theme=pref.theme;}
+function effectiveTheme(){
+  if(pref.theme!=="system")return pref.theme;
+  return typeof window!=="undefined"&&window.matchMedia?.("(prefers-color-scheme: light)")?.matches?"light":"dark";
+}
+function syncThemeToggle(){
+  const button=$("toggleTheme");if(!button)return;
+  const next=effectiveTheme()==="dark"?"light":"dark",label="Switch to "+next+" mode";
+  button.querySelector("span").textContent=next==="light"?"☀︎":"☾";
+  button.title=label;button.setAttribute("aria-label",label);
+}
+function applyTheme(){document.documentElement.dataset.theme=pref.theme;syncThemeToggle();}
+function toggleTheme(){
+  // Apply and save immediately without submitting unrelated Settings edits.
+  pref.theme=effectiveTheme()==="dark"?"light":"dark";
+  applyTheme();writePrefs();
+}
 function terms(text){return [...new Set(text.split(",").map(t=>t.trim().toLowerCase()).filter(Boolean))].slice(0,60);}
 const articleHayCache=new WeakMap(),dateCache=new WeakMap();
 function hay(a){
@@ -1848,7 +1863,7 @@ function openSettings(){
     row.append(check,el("span","",t));utilities.append(row);
   }
   $("settingsResearchInput").value="";setInterestRows(pref.researchInterests);populateCustomSettings();
-  $("keywords").value=pref.keywords;$("ignored").value=pref.ignored;$("theme").value=pref.theme;
+  $("keywords").value=pref.keywords;$("ignored").value=pref.ignored;syncThemeToggle();
   $("previewEnabled").checked=pref.previewEnabled;
   $("previewPreload").checked=pref.previewPreload;
   $("previewPreload").disabled=!pref.previewEnabled;
@@ -1873,7 +1888,7 @@ function saveSettings(){
   pref.topicOrder=normalizeTopicOrder(weightOrder($("weights")));
   pref.tabOrder=normalizeTabOrder(pref.tabOrder,pref.topicOrder,pref);
   pref.hiddenTabs=[...$("utilityTabs").querySelectorAll("input")].filter(n=>!n.checked).map(n=>n.dataset.page);
-  pref.keywords=$("keywords").value.slice(0,1000);pref.ignored=$("ignored").value.slice(0,1000);pref.theme=$("theme").value;
+  pref.keywords=$("keywords").value.slice(0,1000);pref.ignored=$("ignored").value.slice(0,1000);
   addSettingsResearchTags();
   const interests=readResearchRows();
   const sameInterests=JSON.stringify(interests)===JSON.stringify(pref.researchInterests);
@@ -1920,8 +1935,9 @@ for(const [input,button,add] of [["welcomeResearchInput","welcomeResearchAdd",ad
 }
 $("starterInterests").addEventListener("click",()=>{if(!$("researchInterests").children.length||confirm("Replace research topics with the neuroscience starter set?"))setInterestRows(STARTER_RESEARCH);});
 $("clearInterests").addEventListener("click",()=>{$("settingsResearchInput").value="";setInterestRows([]);});
-$("about").addEventListener("click",openPrivacy);
 $("aboutSettings").addEventListener("click",openPrivacy);
+$("toggleTheme").addEventListener("click",toggleTheme);
+window.matchMedia?.("(prefers-color-scheme: light)")?.addEventListener?.("change",syncThemeToggle);
 $("closeSettings").addEventListener("click",()=>closeAppDialog($("settingsDialog")));
 $("previewEnabled").addEventListener("change",()=>{$("previewPreload").disabled=!$("previewEnabled").checked;});
 $("previewWorker").addEventListener("input",()=>$("previewWorker").setCustomValidity(""));

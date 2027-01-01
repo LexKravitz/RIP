@@ -715,16 +715,67 @@ function story(group,index){
   }
   wireSwipeDismiss(card,()=>hide(a));return card;
 }
-function showPage(t){
-  page=t;limit=24;query="";$("search").value="";
-  render();ensurePageResearch();
+// Keep a small, session-only view state per section. Nothing is written to
+// storage, browser history, or a server. Retain the rendered count as well as
+// the scroll offset, so a return after "Load more" cannot be clamped to page 1.
+const tabViews=new Map();
+function feedViewTop(){return document.querySelector(".topbar")?.getBoundingClientRect().bottom||0;}
+function captureTabView(){
+  const top=Math.max(0,window.scrollY||0),view={top,limit,query};
+  if(top>0){
+    const boundary=feedViewTop();
+    for(const node of $("feed").children){
+      const key=feedRowMeta.get(node)?.key;
+      if(!key)continue;
+      const rect=node.getBoundingClientRect();
+      if(rect.bottom>boundary){view.anchor=key;view.offset=rect.top-boundary;break;}
+    }
+  }
+  return view;
+}
+function revealActiveTab(){
+  const nav=$("navigation"),selected=nav.querySelector(".active");
+  if(!selected)return;
+  const bounds=nav.getBoundingClientRect(),rect=selected.getBoundingClientRect();
+  // Only move the horizontal scroller; scrollIntoView can also move the
+  // document vertically and undo its just-restored reading position.
+  if(rect.left<bounds.left)nav.scrollLeft+=rect.left-bounds.left;
+  else if(rect.right>bounds.right)nav.scrollLeft+=rect.right-bounds.right;
+}
+function updateTopButton(){
+  $("backToTop").hidden=(window.scrollY||0)<400;
+}
+function jumpToTop(){
   window.scrollTo({top:0,behavior:"instant"});
-  const selected=$("navigation").querySelector(".active");if(selected)selected.scrollIntoView({block:"nearest",inline:"nearest"});
+  updateTopButton();
+}
+function restoreTabView(view){
+  let top=view?.top||0;
+  if(view?.anchor){
+    // If a feed refresh or viewport resize changed the row heights, try to
+    // return to the same story, rather than just the old number of pixels.
+    for(const node of $("feed").children){
+      if(feedRowMeta.get(node)?.key!==view.anchor)continue;
+      top=(window.scrollY||0)+node.getBoundingClientRect().top-feedViewTop()-view.offset;
+      break;
+    }
+  }
+  window.scrollTo({top:Math.max(0,top),behavior:"instant"});
+  updateTopButton();
+}
+function showPage(t){
+  if(page===t){revealActiveTab();return;}
+  tabViews.set(page,captureTabView());
+  const view=tabViews.get(t);
+  page=t;limit=view?.limit||24;query=view?.query||"";$("search").value=query;
+  render();ensurePageResearch();
+  revealActiveTab();
+  restoreTabView(view);
 }
 function closeNavigationTab(name){
   const undo=hideNavigationTab(pref,name);if(!undo)return;
-  if(page===name){page="Latest";query="";$("search").value="";limit=24;}
-  writePrefs();render();ensurePageResearch();
+  writePrefs();
+  if(page===name)showPage("Latest");else{render();ensurePageResearch();}
   toast((DISPLAY[name]||name)+" hidden. Restore in Settings.",{label:"Undo",run:()=>{undo();writePrefs();render();ensurePageResearch();}});
 }
 function navItems(nav){return [...nav.querySelectorAll(".nav-item")];}
@@ -1379,14 +1430,15 @@ wirePreviewDismiss($("previewDialog"),()=>dismissPreviewDialog($("previewDialog"
 wirePreviewHistory($("previewDialog"));
 $("settingsDialog").addEventListener("close",schedulePreviewPreload);
 $("privacyDialog").addEventListener("close",schedulePreviewPreload);
-window.addEventListener("scroll",schedulePreviewPreload,{passive:true});
+$("backToTop").addEventListener("click",jumpToTop);
+window.addEventListener("scroll",()=>{updateTopButton();schedulePreviewPreload();},{passive:true});
 window.addEventListener("resize",schedulePreviewPreload,{passive:true});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pausePreviewPreload();else schedulePreviewPreload();});
 $("closePrivacy").addEventListener("click",()=>$("privacyDialog").close());
 $("saveSettings").addEventListener("click",saveSettings);
 $("more").addEventListener("click",()=>{limit+=24;render();});
 $("search").addEventListener("input",e=>{query=e.target.value;limit=24;render();});
-$("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories and dismissals on this device?")){pref=cloneDefault();updatePreviewPreloadSettings();previewCache.clear();researchTheme="My interests";if(!navigationPages().includes(page)){page="Latest";query="";$("search").value="";limit=24;}writePrefs();applyTheme();$("settingsDialog").close();render();ensurePageResearch();toast("Local data reset.");}});
+$("reset").addEventListener("click",()=>{if(confirm("Reset all preferences, saved stories and dismissals on this device?")){pref=cloneDefault();tabViews.clear();updatePreviewPreloadSettings();previewCache.clear();researchTheme="My interests";if(!navigationPages().includes(page)){page="Latest";query="";$("search").value="";limit=24;}writePrefs();applyTheme();$("settingsDialog").close();render();ensurePageResearch();toast("Local data reset.");}});
 applyTheme();load();ensurePageResearch();
 
 

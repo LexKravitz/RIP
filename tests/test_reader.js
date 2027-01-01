@@ -498,3 +498,63 @@ test("refresh and tab selection retain existing navigation DOM and native scroll
   const active=h.items().find(item=>item.dataset.page==="Research");
   assert.equal(active.classList.contains("active"),true);assert.equal(active.querySelector().attrs["aria-current"],"page");
 });
+
+const viewHarness=`
+  var y=0,scrollCalls=[],writes=0,rows={},heightFor={},topButton={hidden:true},search={value:""},nav={scrollLeft:0,querySelector:()=>null},feed={children:[]};
+  var nodes={navigation:nav,feed,search,backToTop:topButton};
+  globalThis.window={get scrollY(){return y;},scrollTo({top}){y=Math.max(0,Math.min(top,Math.max(0,limit*100-400)));scrollCalls.push(y);}};
+  globalThis.document={querySelector:()=>({getBoundingClientRect:()=>({bottom:100})}),getElementById:id=>nodes[id]};
+  function paintRows(){
+    const ids=rows[page]||Array.from({length:100},(_,i)=>page+"-"+i);
+    feed.children=ids.slice(0,limit).map((id,i)=>{
+      const n={getBoundingClientRect(){const top=140+i*(heightFor[page]||100)-y;return {top,bottom:top+(heightFor[page]||100)};}};
+      feedRowMeta.set(n,{key:id});return n;
+    });
+  }
+  render=paintRows;ensurePageResearch=()=>{};paintRows();
+`;
+test("each tab remembers scroll position, search and loaded count independently",()=>{
+  assert.equal(run(viewHarness+`
+    limit=48;query="dopamine";y=3100;paintRows();
+    showPage("Science");
+    const firstVisit=y===0&&query===""&&limit===24&&topButton.hidden;
+    limit=72;query="mice";y=4500;paintRows();
+    showPage("Latest");
+    const restoredLatest=y===3100&&query==="dopamine"&&search.value==="dopamine"&&limit===48&&!topButton.hidden;
+    showPage("Science");
+    firstVisit&&restoredLatest&&y===4500&&limit===72&&query==="mice"&&search.value==="mice"
+  `),true);
+});
+test("restoration uses the same row when its position changes after a refresh",()=>{
+  assert.equal(run(viewHarness+`
+    y=800;showPage("Science");
+    rows.Latest=["new-headline","another-headline",...Array.from({length:100},(_,i)=>"Latest-"+i)];
+    showPage("Latest");
+    y===1000
+  `),true);
+});
+test("a removed anchor falls back to the previous pixel offset",()=>{
+  assert.equal(run(viewHarness+`
+    y=800;showPage("Science");
+    rows.Latest=Array.from({length:100},(_,i)=>"replacement-"+i);
+    showPage("Latest");y===800
+  `),true);
+});
+test("top arrow scrolls only the active tab; first visit and repeated tab tap are stable",()=>{
+  assert.equal(run(viewHarness+`
+    y=900;updateTopButton();const visible=!topButton.hidden;
+    showPage("Science");const newTop=y===0&&topButton.hidden;
+    y=1200;showPage("Science");const sameTab=y===1200;
+    jumpToTop();const jumped=y===0&&topButton.hidden;
+    showPage("Latest");const latestPreserved=y===900;
+    showPage("Science");visible&&newTop&&sameTab&&jumped&&latestPreserved&&y===0
+  `),true);
+});
+test("revealing the selected tab scrolls only the horizontal navigation",()=>{
+  assert.equal(run(viewHarness+`
+    y=777;nav.scrollLeft=100;
+    nav.getBoundingClientRect=()=>({left:0,right:300});
+    nav.querySelector=()=>({getBoundingClientRect:()=>({left:270,right:370})});
+    revealActiveTab();nav.scrollLeft===170&&y===777&&scrollCalls.length===0
+  `),true);
+});

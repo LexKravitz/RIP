@@ -56,7 +56,7 @@ test("versioned app shell falls back locally for install link navigation",async(
   w.stored.set(home,new Response("shell"));
   w.setNetwork(async()=>{throw new Error("offline");});
   assert.equal(await (await w.request(home+"?install=1","navigate")).text(),"shell");
-  for(const asset of ["app.js?v=46","style.css?v=46","install.js?v=46"]){
+  for(const asset of ["app.js?v=47","style.css?v=47","install.js?v=47"]){
     assert.ok(read("index.html").includes(asset));assert.ok(read("sw.js").includes(asset));
   }
 });
@@ -191,6 +191,8 @@ test("research topic question starts hidden and is linked to the research checkb
 test("Settings puts the local data summary and clear everything first",()=>{
   const html=read("index.html"),settings=html.slice(html.indexOf('<dialog id="settingsDialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="settingsDialog"')));
   assert.match(settings,/id="localDataSummary"/);assert.match(settings,/id="reset"[^>]*>Clear everything/);
-  assert.ok(settings.indexOf('id="reset"')<settings.indexOf('id="installApp"'));
+  assert.ok(settings.indexOf('id="installApp"')<settings.indexOf('id="reset"'));
+  assert.match(settings,/id="installApp"[^>]*><span class="install-shortcut-icon"/);
+  assert.equal((settings.match(/id="installApp"/g)||[]).length,1);
   assert.equal((settings.match(/id="reset"/g)||[]).length,1);
 });

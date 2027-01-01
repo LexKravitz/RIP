@@ -682,12 +682,19 @@ function canPreloadPreviews(){
   const connection=navigator.connection;
   return navigator.onLine!==false&&!connection?.saveData&&!["slow-2g","2g"].includes(connection?.effectiveType);
 }
+function sharedPreviewAllowed(article){
+  if(!article||!article.url||article.localFeed||article.feedId?.startsWith("localfeed-"))return false;
+  // A saved item may contain an old excerpt-only flag. The latest public
+  // source configuration is authoritative; no remote lookup of preferences.
+  const source=data.sources.find(s=>s.id===article.feedId);
+  return source?source.excerptOnly!==true:!article.excerptOnly;
+}
 function visiblePreviewCandidate(now=Date.now()){
   const top=Math.max(0,document.querySelector(".topbar")?.getBoundingClientRect().bottom||0);
   const bottom=window.innerHeight,right=window.innerWidth;
   for(const anchor of $("feed").querySelectorAll("a.headline")){
     const article=previewArticles.get(anchor);
-    if(!article||!article.url||article.excerptOnly||article.localFeed||article.feedId?.startsWith("localfeed-"))continue;
+    if(!sharedPreviewAllowed(article))continue;
     const r=anchor.getBoundingClientRect();
     // Headline cards are in normal vertical flow; once one is fully below
     // the viewport, the remaining cards cannot be visible.
@@ -776,7 +783,7 @@ async function openPreview(a){
   resetPreviewCopy();
   const summary=typeof a.summary==="string"?a.summary.trim():"";
   previewParagraphs(body,[summary||"No publisher-provided excerpt is available."]);
-  const useWorker=pref.previewEnabled&&pref.previewWorker&&!a.excerptOnly&&!a.localFeed&&!a.feedId?.startsWith("localfeed-");
+  const useWorker=pref.previewEnabled&&pref.previewWorker&&sharedPreviewAllowed(a);
   status.className="preview-status";
   status.textContent=useWorker?"Loading text preview…":summary?"Publisher-provided excerpt":"No text preview available";
   if(!dialog.open)showAppDialog(dialog);

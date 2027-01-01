@@ -53,6 +53,13 @@ class FeedTests(unittest.TestCase):
         a=parse_feed(rss(item("New Honda model","https://example.org/story",extra="<category>Adventure riding</category>")),source,NOW)[0]
         self.assertEqual(a["searchTags"],["motorcycles","Adventure riding"])
         self.assertTrue(a["excerptOnly"])
+    def test_prior_snapshot_uses_current_preview_policy(self):
+        a=parse_feed(rss(item("A story","https://example.org/story")),{**SOURCE,"excerptOnly":True},NOW)[0]
+        self.assertTrue(a["excerptOnly"])
+        result=merge_articles([a],[],{"test":SOURCE},NOW)
+        self.assertFalse(result[0]["excerptOnly"])
+        result=merge_articles(result,[],{"test":{**SOURCE,"excerptOnly":True}},NOW)
+        self.assertTrue(result[0]["excerptOnly"])
     def test_low_volume_specialist_feed_survives_index_cap(self):
         big=[{**parse_feed(rss(item("News headline",f"https://example.org/story{i}")),SOURCE,NOW)[0],"publishedAt":"2026-12-30T12:00:00Z"} for i in range(20)]
         small_source={**SOURCE,"id":"small"}

@@ -140,6 +140,9 @@ def merge_articles(prior, current, valid_sources, now):
         date = timestamp(item.get("publishedAt"))
         if not date or date < now-timedelta(days=MAX_AGE_DAYS) or date > now+timedelta(days=1): continue
         if not clean_url(item.get("url"),valid_sources[item["feedId"]]["hosts"],valid_sources[item["feedId"]]["feed"]): continue
+        # A source can change preview support while its headlines remain in
+        # the prior snapshot. Use today's public source configuration.
+        item={**item,"excerptOnly":bool(valid_sources[item["feedId"]].get("excerptOnly",False))}
         if item["id"] in merged:
             item = {**item,"topics":sorted(set(item["topics"]) | set(merged[item["id"]]["topics"])),"searchTags":list(dict.fromkeys([*item.get("searchTags",[]),*merged[item["id"]].get("searchTags",[])]))[:40]}
         merged[item["id"]] = item

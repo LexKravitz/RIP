@@ -16,7 +16,7 @@ You can now tap headlines. The preview service uses no account, API key, databas
 
 ## Updating an existing Worker
 
-Open **Workers & Pages → untracked-preview → Edit code**, replace the code with the latest [preview.mjs](preview.mjs), and click **Deploy**. Opening the Worker URL should report version 3. Version 3 briefly reuses public robots.txt policy files in Worker memory, which can remove one publisher round trip on a warm cache hit. No article text or reader metadata is retained.
+Open **Workers & Pages → untracked-preview → Edit code**, replace the code with the latest [preview.mjs](preview.mjs), and click **Deploy**. Opening the Worker URL should report version 4. Version 4 expands the exact-host allowlist to the curated news sources in sources.json, with only explicitly approved article-bearing subdomains. The Worker briefly reuses public robots.txt policy files in memory, which can remove one publisher round trip on a warm cache hit. No article text or reader metadata is retained. Personal RSS feeds still use local feed excerpts only.
 
 ## Privacy and access
 

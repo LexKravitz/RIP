@@ -11,6 +11,29 @@ test("Worker permits only approved exact HTTPS hosts and strips query/fragment",
   assert.equal(articleURL("https://www.npr.org/2026/news?utm_source=foo#x").href,"https://www.npr.org/2026/news");
   for(const u of ["http://npr.org/news","https://npr.org.evil.test/news","https://evil.npr.org/news","https://npr.org:77/news","https://name@npr.org/news","https://127.0.0.1/news","https://www.npr.org/account/settings","https://pmc.ncbi.nlm.nih.gov/about/"])assert.equal(articleURL(u),null,u);
 });
+test("all curated feed domains are approved, but only exact article-bearing hosts",async()=>{
+  const {articleURL}=await mod;
+  const sources=JSON.parse(fs.readFileSync(path.join(__dirname,"../sources.json"),"utf8"));
+  assert.equal(sources.length,100);
+  for(const source of sources){
+    assert.notEqual(source.excerptOnly,true,source.id);
+    for(const h of source.hosts){
+      for(const host of [h,"www."+h])assert.ok(articleURL("https://"+host+"/news/story"),host);
+      assert.equal(articleURL("https://unapproved."+h+"/news/story"),null);
+    }
+  }
+  for(const h of ["blog.adafruit.com","blog.arduino.cc","blog.lostartpress.com","en.chessbase.com","science.nasa.gov","blogs.nasa.gov"])assert.ok(articleURL("https://"+h+"/news/story"));
+  for(const p of ["/wp-admin/edit","/wp-login.php","/feed/","/rss.xml","/api/news","/auth/login","/checkout"])assert.equal(articleURL("https://blog.adafruit.com"+p),null,p);
+});
+test("the expanded allowlist still honors robots for a new publisher",async()=>{
+  const {handle}=await mod,calls=[];
+  const r=await handle(request("https://blog.adafruit.com/story"),async url=>{
+    calls.push(url);
+    return new Response("User-agent: *\nDisallow: /");
+  },()=>{throw Error("must not extract");});
+  assert.equal((await r.json()).ok,false);
+  assert.deepEqual(calls,["https://blog.adafruit.com/robots.txt"]);
+});
 test("robots product rules, longest matching path and explicit allow",async()=>{
   const {robotsAllows}=await mod;
   const r="User-agent: *\nDisallow: /private\nAllow: /private/public\nDisallow: /*.pdf$\n";
@@ -386,10 +409,10 @@ test("frontend safety cap is marked as an excerpt",async()=>{
   assert.equal(c.nodes.get("previewStatus").textContent,"✓ Article text loaded · Excerpt");
   assert.ok(Array.from(c.nodes.get("previewBody").children,p=>p.textContent).join("\n\n").length<=120000);
 });
-test("worker reports version 3",async()=>{
+test("worker reports version 4",async()=>{
   const {handle}=await mod;
   const result=await handle(new Request(base));
-  assert.equal((await result.json()).version,3);
+  assert.equal((await result.json()).version,4);
 });
 
 
@@ -601,4 +624,12 @@ test("viewport preloading skips personal RSS feed headlines",async()=>{
   setVisibleHeadlines(c,[{article:{...article,feedId:"localfeed-example",localFeed:true},rect:visibleRect}]);
   await c.run("preloadVisiblePreview()");
   assert.equal(calls,0);
+});
+
+test("a newly enabled curated source uses previews even when saved with an old excerpt-only flag",async()=>{
+  let calls=0;
+  const c=appContext(async()=>{calls++;return previewResponse();});
+  c.run('data.sources=[{id:"motorcycles",name:"Rider"}]');
+  await c.run("openPreview("+JSON.stringify({...article,url:"https://ridermagazine.com/article",feedId:"motorcycles",excerptOnly:true})+")");
+  assert.equal(calls,1);
 });

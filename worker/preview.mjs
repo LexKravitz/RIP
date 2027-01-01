@@ -2,10 +2,33 @@
 // Deploy as a Cloudflare Worker (Free); disable Workers Logs and traces.
 const ORIGIN = "https://lexkravitz.github.io";
 const AGENT = "UntrackedNewsPreview";
-const UA = AGENT + "/3.0 (+https://github.com/LexKravitz/RIP)";
-const DOMAINS = ["npr.org","theguardian.com","quantamagazine.org","sciencedaily.com",
-  "hackaday.com","theregister.com","theregister.co.uk","eff.org","missouriindependent.com",
-  "nextstl.com","ksdk.com","pmc.ncbi.nlm.nih.gov"];
+const UA = AGENT + "/4.0 (+https://github.com/LexKravitz/RIP)";
+// Exact, deliberately curated news domains from sources.json. Never allow
+// arbitrary subdomains, user-provided RSS sites, or arbitrary URL proxies.
+const DOMAINS = [
+  "adafruit.com","aljazeera.com","arduino.cc","bikeexif.com","bikepacking.com",
+  "budgetbytes.com","cbc.ca","chessbase.com","craftgossip.com","dezeen.com",
+  "dw.com","eff.org","engadget.com","france24.com","gamingonlinux.com",
+  "gardentherapy.ca","hackaday.com","insideevs.com","ksdk.com","lichess.org",
+  "lostartpress.com","meeplemountain.com","missouriindependent.com","motor1.com","nasa.gov",
+  "nextstl.com","npr.org","pbs.org","petapixel.com","phys.org",
+  "propublica.org","quantamagazine.org","raspberrypi.com","rideapart.com","ridermagazine.com",
+  "sciencedaily.com","smithsonianmag.com","stateline.org","theconversation.com","theguardian.com",
+  "theregister.co.uk","theregister.com","universetoday.com","usgs.gov"
+];
+const PMC = "pmc.ncbi.nlm.nih.gov";
+const APPROVED_HOSTS=new Map(DOMAINS.flatMap(d=>[[d,d],["www."+d,d]]));
+APPROVED_HOSTS.set(PMC,PMC);
+// Known article-bearing subdomains only, not entire publisher DNS zones.
+for(const [host,domain] of [
+  ["blog.adafruit.com","adafruit.com"],
+  ["learn.adafruit.com","adafruit.com"],
+  ["blog.arduino.cc","arduino.cc"],
+  ["blog.lostartpress.com","lostartpress.com"],
+  ["en.chessbase.com","chessbase.com"],
+  ["science.nasa.gov","nasa.gov"],
+  ["blogs.nasa.gov","nasa.gov"],
+])APPROVED_HOSTS.set(host,domain);
 const MAX_HTML = 2500000, MAX_TEXT = 120000, MAX_BLOCKS = 750, MAX_ROBOTS = 128000;
 const gates = /(?:\bisAccessibleForFree["']?\s*[:=]\s*["']?(?:false|0)\b|class=["'][^"']*\b(?:paywall|subscription-wall|subscriber-only|premium-content)\b|id=["'](?:paywall|subscription-wall)["'])/i;
 const blockedText = /\b(?:subscribe to (?:continue|read|unlock)|sign in to (?:continue|read)|for subscribers only|available (?:only )?to subscribers|members.only content)\b/i;
@@ -15,15 +38,15 @@ export function articleURL(raw) {
     const url=new URL(raw);
     // Exact publisher hosts only: not arbitrary subdomains, ports, or redirects.
     if(url.protocol!=="https:"||url.username||url.password||url.port||
-      !DOMAINS.some(d=>url.hostname===d||url.hostname==="www."+d))return null;
-    if(url.pathname==="/"||/(?:^|\/)(?:login|logout|signin|sign-in|subscribe|account|search|api|feed|rss|wp-admin|wp-json|checkout|register|redirect|auth)(?:\/|$)/i.test(url.pathname))return null;
-    if(url.hostname==="pmc.ncbi.nlm.nih.gov"&&!/^\/articles\/PMC\d+\/?$/.test(url.pathname))return null;
+      !APPROVED_HOSTS.has(url.hostname))return null;
+    if(url.pathname==="/"||/\/(?:rss(?:\.xml)?|feed(?:\.xml)?|article_rss\.php|index\.atom)$/i.test(url.pathname)||/(?:^|\/)(?:login|logout|signin|sign-in|subscribe|account|search|api|feed|rss|wp-admin|wp-json|checkout|register|redirect|auth|oauth|admin|dashboard|wp-login\.php|private)(?:\/|$)/i.test(url.pathname))return null;
+    if(domainFor(url)===PMC&&!/^\/articles\/PMC\d+\/?$/.test(url.pathname))return null;
     // Never pass tracking IDs or arbitrary query parameters to the publisher.
     url.search="";url.hash="";
     return url;
   }catch{return null;}
 }
-function domainFor(u){return DOMAINS.find(d=>u.hostname===d||u.hostname==="www."+d);}
+function domainFor(u){return APPROVED_HOSTS.get(u.hostname);}
 function outgoingHeaders(accept) {
   // Fresh headers, never cloned from the incoming browser request.
   // Suppress visitor IP propagation where the Workers runtime permits it.
@@ -111,7 +134,7 @@ export function isBoilerplate(p){
     || /^(?:photo(?:graph)?|image|illustration|video) (?:credit|caption)s?\s*:/i.test(p)
     || /^(?:sign up|subscribe|register|get updates|join (?:our|the))\b.{0,400}\b(?:newsletter|inbox|email updates|daily briefing)\b/i.test(p)
     || /^(?:get|receive|have)\b.{0,100}\b(?:newsletter|headlines|stories|news)\b.{0,200}\b(?:in your inbox|by email|delivered to you)\b/i.test(p)
-    || /^(?:related (?:stories|articles|coverage)|read more|more from .+|advertisement|sponsored content|share (?:this )?(?:article|story)|enlarge this image|hide caption|show caption|toggle caption)$/i.test(p);
+    || /^(?:related (?:stories|articles|coverage|posts)|read more|more on this story|you may also like|recommended reading|more from .+|advertisement|sponsored content|share (?:this )?(?:article|story)|enlarge this image|hide caption|show caption|toggle caption)$/i.test(p);
 }
 export function finishExcerpt(candidates,author,limit=MAX_TEXT){
   limit=Math.min(MAX_TEXT,limit);
@@ -144,7 +167,7 @@ export function finishExcerpt(candidates,author,limit=MAX_TEXT){
 // try embedded JSON, alternate page copies, or content outside the visible page.
 export function bodySelectors(target=""){
   let host="";
-  try{host=new URL(target).hostname.replace(/^www\./,"");}catch{}
+  try{host=domainFor(new URL(target))||"";}catch{}
   const specific={
     "npr.org":["#storytext",".storytext"],
     "theguardian.com":['[data-gu-name="body"]',".article-body-commercial-selector"],
@@ -157,9 +180,30 @@ export function bodySelectors(target=""){
     "theregister.co.uk":["#body"],
     "eff.org":[".field-name-body"],
     "ksdk.com":[".article__body"],
-    "pmc.ncbi.nlm.nih.gov":[".pmc-article","#mc"]
+    "pmc.ncbi.nlm.nih.gov":[".pmc-article","#mc"],
+    "pbs.org":[".body-text",".article-body"],
+    "propublica.org":[".article-body",".story-body"],
+    "stateline.org":[".entry-content"],
+    "aljazeera.com":[".wysiwyg",".article-p-wrapper"],
+    "france24.com":[".t-content__body"],
+    "dw.com":[".rich-text"],
+    "cbc.ca":[".story-content"],
+    "theconversation.com":[".article-body",".content-body"],
+    "smithsonianmag.com":[".article-body"],
+    "nasa.gov":[".entry-content",".hds-content-item"],
+    "phys.org":[".article-main",".article-body"],
+    "usgs.gov":[".field--name-body"],
+    "engadget.com":[".caas-body",".article-body"],
+    "motor1.com":[".article-content",".article-body"],
+    "insideevs.com":[".article-content",".article-body"],
+    "rideapart.com":[".article-content",".article-body"],
+    "gamingonlinux.com":[".article_body",".article-body"],
+    "lichess.org":[".ublog-post__content",".ublog-post__body"],
+    "chessbase.com":[".article-content",".article-body"]
   };
-  return [...new Set([...(specific[host]||[]),'[itemprop="articleBody"]',".article-body",".article-content","article","main"])];
+  const wordpress=new Set(["ridermagazine.com","bikeexif.com","adafruit.com","arduino.cc","raspberrypi.com","bikepacking.com","petapixel.com","dezeen.com","lostartpress.com","gardentherapy.ca","craftgossip.com","budgetbytes.com","meeplemountain.com","universetoday.com"]);
+  const targeted=wordpress.has(host)?[".entry-content",".post-content",".td-post-content"]:specific[host]||[];
+  return [...new Set([...targeted,'[itemprop="articleBody"]',".article-body",".article-content",".entry-content","article","main"])];
 }
 export async function extractExcerpt(html,robotsHeader="",target=""){
   if(gates.test(html)||snippetLimit(robotsHeader)===0)return null;
@@ -180,7 +224,10 @@ export async function extractExcerpt(html,robotsHeader="",target=""){
     '[class*="caption"]','[class*="photo-credit"]','[class*="image-credit"]','[class*="imagewrap"]','[class*="image-wrap"]',
     '[class*="newsletter"]','[id*="newsletter"]','[class*="signup"]','[class*="sign-up"]',
     '[class*="subscribe-promo"]','[class*="related-content"]','[class*="related-stories"]','[class*="share-tools"]',
-    '[class*="social-share"]','[class*="advertisement"]','[class*="advertising"]','[class*="author-bio"]'];
+     '[class*="social-share"]','[class*="advertisement"]','[class*="advertising"]','[class*="author-bio"]',
+    '[class*="related-post"]','[class*="related-article"]','[class*="recommendation"]','[class*="share-buttons"]',
+    '[class*="post-tags"]','[class*="article-tags"]','[class*="tag-list"]','[class*="breadcrumbs"]',
+    '[class*="ad-container"]','[class*="ad-wrapper"]','[class*="cookie-banner"]'];
   for(const selector of discard)rewriter.on(selector,{element(e){e.remove();}});
   rewriter.on("[data-nosnippet]",{element(e){excluded=true;e.remove();}});
   selectors.forEach((selector,index)=>{
@@ -217,9 +264,11 @@ export async function extractExcerpt(html,robotsHeader="",target=""){
   // Consume the transformation to run the native streaming parse. Discard HTML.
   await rewriter.transform(new Response(html)).arrayBuffer();
   if(restricted)return null;
-  const candidates=groups.map(group=>{
+  const candidates=groups.map((group,index)=>{
     const values=group.blocks.sort((a,b)=>a.order-b.order).map(b=>b.text);
-    values.truncated=group.truncated||excluded;
+    // An article/main fallback may omit genuine paragraphs or include other
+    // page blocks. Label it as an excerpt rather than claiming completeness.
+    values.truncated=group.truncated||excluded||["article","main"].includes(selectors[index]);
     return values;
   });
   return finishExcerpt(candidates,author,limit);
@@ -233,7 +282,7 @@ function respond(data,status=200,origin=null){
 const fail=(origin,status=200)=>respond({ok:false,message:"Text preview unavailable. Open the original article."},status,origin);
 export async function handle(request,fetcher=fetch,extract=extractExcerpt,policyCache=null){
   const url=new URL(request.url),origin=request.headers.get("Origin");
-  if(request.method==="GET"&&url.pathname==="/")return respond({service:"RIP preview",version:3},200,origin);
+  if(request.method==="GET"&&url.pathname==="/")return respond({service:"RIP preview",version:4},200,origin);
   if(url.pathname!=="/preview"||origin!==ORIGIN)return fail(origin,403);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{
     "Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS",

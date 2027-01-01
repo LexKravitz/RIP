@@ -35,7 +35,7 @@ The app collects up to 4,500 recent headlines from a curated list of generally f
 
 ## For developers
 
-The app runs on GitHub Pages. Scheduled GitHub Actions collect public RSS/Atom feeds and open-access research metadata. Search and filtering run in the browser. Custom news tabs match the curated headline index (including publisher categories and specialist feeds), not the entire web. New publishers outside the preview service's existing allowlist use headline/excerpt-only previews. All devices download the same bounded public index; adding custom tags never requests their keywords from a remote service.
+The app runs on GitHub Pages. Scheduled GitHub Actions collect public RSS/Atom feeds and open-access research metadata. Search and filtering run in the browser. Custom news tabs match the curated headline index (including publisher categories and specialist feeds), not the entire web. The preview Worker v4 supports all curated publisher domains and selected exact article subdomains. Whether a full preview is available depends on the publisher's access rules and page structure; RIP falls back to the publisher-supplied excerpt. To activate support for the expanded source list, deploy the updated Worker from worker/preview.mjs. All devices download the same bounded public index; adding custom tags never requests their keywords from a remote service.
 
 - [Source list](sources.json)
 - [Optional text-preview Worker: setup instructions](worker/README.md)
